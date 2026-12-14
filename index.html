@@ -1,0 +1,2653 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>图片工作台</title>
+  <style>
+    :root {
+      font-family: Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+      color: #19213a;
+      background: #f4f6fb;
+      --muted: #58637a;
+      --border: #dce2ee;
+      --accent: #4344b9;
+      --accent-dark: #33339b;
+      --tint: #eef0ff;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; min-width: 300px; font-size: 14px; }
+    button, select, input { font: inherit; }
+    button { cursor: pointer; }
+    button:disabled { cursor: default; opacity: .47; }
+    button:focus-visible, select:focus-visible, input:focus-visible, canvas:focus-visible {
+      outline: 3px solid #7777e2;
+      outline-offset: 2px;
+    }
+    button, select, input[type="number"], input[type="text"] { min-width: 0; }
+    h1, h2, p { margin: 0; }
+    h2 { font-size: 17px; font-weight: 700; }
+    .page { max-width: 1320px; margin: auto; padding: 28px 28px 48px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 750; }
+    .brand-icon { display: grid; place-items: center; width: 33px; height: 33px; background: var(--accent); color: white; border-radius: 10px; }
+    .icon { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+    .local { display: flex; align-items: center; gap: 7px; color: #315946; padding: 6px 11px; border-radius: 30px; background: #e6f2eb; font-size: 12px; font-weight: 650; white-space: nowrap; }
+    .local::before { content: ""; width: 7px; height: 7px; background: #3c855c; border-radius: 50%; }
+    .intro { margin: 32px 0 25px; }
+    h1 { font-size: clamp(28px, 4vw, 44px); line-height: 1.16; letter-spacing: -.045em; }
+    .intro p { color: var(--muted); font-size: 15px; line-height: 1.6; margin-top: 10px; }
+    .workbench { display: grid; grid-template-columns: minmax(0, 1fr) minmax(310px, 358px); grid-template-areas: "files settings" "preview settings"; grid-template-rows: auto 1fr; align-items: start; gap: 16px; }
+    .panel { min-width: 0; background: white; border: 1px solid var(--border); border-radius: var(--radius); box-shadow: 0 3px 14px #18274605; }
+    .files-panel { grid-area: files; padding: 18px; }
+    .preview-panel { grid-area: preview; padding: 18px; }
+    .settings-panel { grid-area: settings; padding: 20px; }
+    .panel-head, .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 0; }
+    .panel-head { margin-bottom: 13px; }
+    .panel-head h2 { white-space: nowrap; }
+    .subtle, .hint { color: var(--muted); }
+    .hint { font-size: 12px; line-height: 1.55; }
+    .drop { display: flex; justify-content: space-between; align-items: center; gap: 18px; padding: 23px 21px; min-height: 116px; border: 1px dashed #b2b9e4; background: #f7f8ff; border-radius: 13px; transition: background .15s, border-color .15s; }
+    .drop { position: relative; }
+    .folder-drop { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; pointer-events: none; }
+    .drop.is-over .folder-drop { pointer-events: auto; }
+    .drop.is-over { background: #e8eaff; border-color: var(--accent); }
+    .drop-copy { display: flex; align-items: center; gap: 13px; min-width: 0; }
+    .drop-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; background: #e9ebff; color: var(--accent); flex: none; }
+    .drop-icon .icon { width: 22px; height: 22px; }
+    .drop-copy strong { font-size: 15px; display: block; margin-bottom: 3px; }
+    .drop.has-files { min-height: 0; padding: 12px 14px; }
+    .drop.has-files .drop-icon { width: 32px; height: 32px; }
+    .drop.has-files .drop-icon .icon { width: 17px; height: 17px; }
+    .button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 37px; padding: 7px 12px; border: 1px solid #cdd4e4; border-radius: 9px; background: white; color: #26304d; font-weight: 650; white-space: nowrap; }
+    .button:hover:not(:disabled) { background: #f4f6fb; }
+    .button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+    .button.primary:hover:not(:disabled) { background: var(--accent-dark); }
+    .button.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+    .button.small { min-height: 31px; padding: 4px 8px; font-size: 12px; }
+    .file-count { margin-inline-start: 6px; font-size: 12px; font-weight: 500; color: var(--muted); }
+    .file-list { padding: 0; margin: 10px 0 0; list-style: none; max-height: 219px; overflow: auto; overscroll-behavior: contain; display: grid; gap: 5px; }
+    .batchbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    #group-summary, #name-example { overflow-wrap: anywhere; }
+    .pickbar { gap: 5px; }
+    .pickbar #export-checked { margin-left: auto; }
+    .role { font-size: 12px; line-height: 1.5; display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border-radius: 6px; white-space: nowrap; background: #edf0f6; color: #49536a; font-weight: 650; }
+    .role.desktop { background: #e4efff; color: #1c509c; }
+    .role.mobile { background: #dcf5ef; color: #096452; }
+    .role small { font: inherit; font-weight: 500; }
+    .pickbar .button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+    .namebar { background: #f6f7fc; padding: 9px 11px; border-radius: 10px; margin-top: 8px; }
+    .namebar .batchbar { margin: 0; }
+    #batch-inputs, #group-inputs { flex: 1 1 310px; min-width: 0; }
+    #use-root { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+    .namebar .options { margin-top: 8px; gap: 7px 12px; }
+    #name-example { display: block; color: #334477; margin-top: 5px; }
+    #name-example.pending { color: #90530f; }
+    .group-tag { border: 0; }
+    .group-tag:not(:empty):hover { text-decoration: underline; }
+    @media (max-width: 560px) {
+      .file-list .file-select { flex-wrap: wrap; gap: 4px; }
+      .file-details { flex-basis: calc(100% - 45px) !important; }
+      .file-select .role { margin-left: 41px; font-size: 11px; padding: 1px 5px; }
+      .file-list .group-tag { max-width: 16vw; }
+    }
+    .batchbar .check { margin: 0; align-items: center; }
+    .batchbar input[type=text] { flex: 1 1 116px; min-height: 32px; padding-block: 5px; }
+    .batchbar select { width: auto; max-width: 100%; font-size: 12px; min-height: 32px; padding-block: 4px; }
+    .file-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 3px; border-radius: 9px; border: 1px solid transparent; align-items: center; }
+    .pick { width: 16px; height: 16px; margin: 0 0 0 9px; }
+    .group-tag { max-width: min(110px, 22vw); font-size: 12px; font-weight: 650; color: var(--accent-dark); padding: 3px 7px; border-radius: 6px; background: #e7e9ff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .group-tag:empty { padding: 0; }
+    .paths { overflow-wrap: anywhere; max-height: 180px; overflow: auto; white-space: pre-wrap; }
+    .drop-buttons { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; }
+    .drop { flex-wrap: wrap; }
+    .file-list li:hover { background: #f5f7fc; }
+    .file-list li.active { background: #eff0ff; border-color: #d9dcfa; }
+    .file-select { display: flex; align-items: center; text-align: start; gap: 9px; border: 0; background: transparent; padding: 6px 8px; color: inherit; width: 100%; }
+    .thumb { width: 37px; height: 37px; border-radius: 6px; object-fit: contain; flex: none; background-color: #fff; border: 1px solid #dce1ee; }
+    .file-details { flex: 1; min-width: 0; }
+    .file-details strong, .file-meta { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-details strong { font-size: 13px; margin-bottom: 2px; }
+    .file-meta { color: var(--muted); font-size: 11px; }
+    .remove { margin-right: 5px; width: 31px; font-size: 19px; font-weight: 400; padding: 0; }
+    .notice { padding: 8px 11px; margin-top: 10px; border-radius: 8px; background: #edf0ff; color: #35376f; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+    .notice.warn, .result.warn { background: #fff2df; color: #744800; }
+    .segment { display: flex; gap: 3px; border-radius: 10px; background: #f0f2f8; padding: 3px; }
+    .segment button { border: 1px solid transparent; background: transparent; color: var(--muted); font-weight: 650; min-height: 32px; padding: 5px 9px; border-radius: 7px; white-space: nowrap; }
+    .segment button:not(:disabled):hover { color: var(--accent); }
+    .segment button[aria-pressed="true"] { background: white; color: var(--accent-dark); border-color: #dee2f1; box-shadow: 0 1px 2px #30375e0b; }
+    .segment.stretch button { flex: 1; }
+    .segment.compact button { font-size: 12px; min-height: 26px; padding: 3px 8px; }
+    .setting { margin-top: 15px; }
+    .setting > label:first-child, .label { display: block; font-weight: 700; font-size: 13px; margin-bottom: 6px; }
+    fieldset { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+    select, input[type="number"], input[type="text"] { width: 100%; border: 1px solid #cdd4e4; border-radius: 8px; background: white; color: #19213a; padding: 8px 9px; min-height: 36px; }
+    select:disabled, input:disabled { background: #f1f3f8; color: var(--muted); }
+    input[type="range"], input[type="checkbox"] { accent-color: var(--accent); }
+    input[type="range"] { width: 100%; margin: 2px 0; }
+    input[type="color"] { width: 37px; height: 32px; padding: 3px; border: 1px solid #cdd4e4; border-radius: 7px; background: white; flex: none; }
+    .control-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .control-pair label { min-width: 0; }
+    .check { display: flex; align-items: flex-start; gap: 6px; color: var(--muted); font-size: 12px; margin-top: 7px; line-height: 1.5; }
+    .check input { margin: 2px 0 0; }
+    .indent { margin-top: 7px; }
+    .facts { padding: 8px 9px; margin-top: 7px; background: #f3f5fb; border-radius: 7px; }
+    .divider { border-top: 1px solid var(--border); margin-top: 16px; }
+    .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 15px; }
+    .actions .primary { min-height: 41px; }
+    .export-status { line-height: 1.55; margin-top: 8px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .folder-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+    .folder-row output { flex: 1 1 100%; overflow-wrap: anywhere; }
+    #group-destinations summary { cursor: pointer; font-weight: 650; }
+    .group-targets { display: grid; gap: 7px; max-height: 240px; overflow: auto; padding: 2px; }
+    .group-target { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px; }
+    .group-target .hint, .group-target strong { overflow-wrap: anywhere; }
+    .preview-head { flex-wrap: wrap; }
+    .stage { display: grid; place-items: center; min-height: 235px; padding: 16px; border: 1px solid #e1e6f0; border-radius: 12px; background: #f3f5fa; overflow: hidden; }
+    .stage:not(.empty) { background-color: #edf0f6; background-image: conic-gradient(#e3e7ef 25%, transparent 0 50%, #e3e7ef 0 75%, transparent 0); background-size: 16px 16px; }
+    .placeholder { text-align: center; color: var(--muted); }
+    .placeholder .icon { display: block; margin: 0 auto 8px; width: 32px; height: 32px; color: #7881a2; }
+    .preview-canvas, .output-image { display: block; max-width: 100%; max-height: 390px; width: auto; height: auto; box-shadow: 0 5px 20px #17233e20; object-fit: contain; }
+    .preview-canvas { background-image: conic-gradient(#d6dbe8 25%, #f7f8fb 0 50%, #d6dbe8 0 75%, #f7f8fb 0); background-size: 12px 12px; }
+    .preview-canvas.adjustable { cursor: grab; touch-action: none; }
+    .preview-canvas.dragging { cursor: grabbing; }
+    .stage.inspect { display: block; max-height: 430px; overflow: auto; }
+    .stage.inspect .output-image { max-width: none; max-height: none; }
+    .cropping { display: flex; gap: 8px; align-items: center; margin-top: 9px; }
+    .cropping label { flex: none; }
+    .cropping input { width: min(170px, 100%); }
+    .preview-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+    .variant-list { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 0 0 9px; }
+    .variant-list button[aria-pressed="true"] { border-color: #c6c9f2; background: var(--tint); color: var(--accent-dark); }
+    .variant-fit { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 9px; }
+    .variant-fit select { width: auto; min-height: 31px; padding-block: 4px; font-size: 12px; }
+    .hint.conflict { color: #a03828; }
+    .result { padding: 7px 9px; border-radius: 7px; background: #eaf5ee; color: #29553e; font-size: 12px; line-height: 1.5; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+    @media (max-width: 830px) {
+      .page { padding-inline: 17px; }
+      .workbench { grid-template-columns: minmax(0, 1fr); grid-template-areas: "files" "settings" "preview"; }
+    }
+    @media (max-width: 430px) {
+      .page { padding: 16px 10px 28px; }
+      .intro { margin: 22px 0 18px; }
+      .panel { padding: 13px; }
+      .drop { gap: 8px; padding: 14px 9px; }
+      .drop.has-files { padding: 9px; }
+      .drop-copy { gap: 7px; }
+      .drop-icon { width: 28px; height: 28px; }
+      .drop-icon .icon { width: 16px; height: 16px; }
+      .drop-copy strong { font-size: 13px; }
+      .stage { min-height: 163px; }
+    }
+  </style>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="sr-only" aria-hidden="true">
+    <symbol id="icon-photo" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m3 16 5.5-5 4.5 4 3-3 5 5"/><circle cx="15.5" cy="8.5" r="1.2"/></symbol>
+    <symbol id="icon-up" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+    <symbol id="icon-down" viewBox="0 0 24 24"><path d="M12 4v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></symbol>
+  </svg>
+  <div class="page">
+    <header class="topbar">
+      <div class="brand"><span class="brand-icon"><svg class="icon" aria-hidden="true"><use href="#icon-photo"/></svg></span>图片工作台</div>
+      <span class="local">本地处理</span>
+    </header>
+    <div class="intro">
+      <h1>图片转换与压缩</h1>
+      <p>批量转换格式、调整尺寸，或按亚马逊主图和 A+ 模块规格导出。</p>
+    </div>
+    <main class="workbench">
+      <section class="panel files-panel" aria-labelledby="files-title">
+        <div class="panel-head">
+          <h2 id="files-title">图片队列 <span id="file-count" class="file-count"></span></h2>
+          <button id="clear-files" class="button quiet small" type="button" hidden>清空队列</button>
+        </div>
+        <input id="file-input" type="file" accept=".png,.jpg,.jpeg,.webp,.avif,.bmp,image/png,image/jpeg,image/webp,image/avif,image/bmp" multiple hidden>
+        <div id="drop-zone" class="drop">
+          <input id="folder-drop" class="folder-drop" type="file" webkitdirectory multiple tabindex="-1" aria-hidden="true">
+          <div class="drop-copy">
+            <span class="drop-icon"><svg class="icon" aria-hidden="true"><use href="#icon-up"/></svg></span>
+            <div><strong>拖入图片或文件夹，也可粘贴图片</strong><p class="hint">PNG、JPG、WebP、AVIF、BMP</p></div>
+          </div>
+          <div class="drop-buttons">
+            <input id="folder-input" type="file" webkitdirectory multiple hidden>
+            <button id="import-folder" class="button" type="button" title="导入产品总文件夹，第一层子文件夹名作为分组">导入文件夹</button>
+            <button id="choose-files" class="button" type="button">添加图片</button>
+          </div>
+        </div>
+        <fieldset id="group-tools" hidden>
+          <div class="batchbar pickbar">
+            <label class="check"><input id="check-all" type="checkbox">全选</label>
+            <button id="invert" class="button quiet small" type="button">反选</button>
+            <button class="button small role desktop" type="button" data-pick-role="desktop">勾选桌面长图</button>
+            <button class="button small role mobile" type="button" data-pick-role="mobile">勾选移动端</button>
+            <button class="button small role" type="button" data-pick-role="other" hidden>勾选其他</button>
+            <button id="pick-ungrouped" class="button small" type="button" hidden>勾选未分组</button>
+            <button id="export-checked" class="button small" type="button">下载勾选 (0)</button>
+          </div>
+          <div class="namebar">
+            <div class="batchbar">
+              <div id="naming-mode" class="segment compact" role="group" aria-label="命名范围">
+                <button type="button" data-naming="batch" aria-pressed="true">整批后缀</button>
+                <button type="button" data-naming="groups" aria-pressed="false">按勾选分组</button>
+              </div>
+              <div class="batchbar" id="batch-inputs">
+                <input id="batch-suffix" type="text" maxlength="60" aria-label="整批后缀" placeholder="整批后缀，如 Red（选填）">
+                <button id="use-root" class="button small" type="button" hidden></button>
+                <button id="reset-suffix" class="button small" type="button" hidden>清除后缀</button>
+              </div>
+              <div class="batchbar" id="group-inputs" hidden>
+              <input id="group-name" type="text" maxlength="60" list="groups" placeholder="分组名 / 后缀，如 Red">
+              <datalist id="groups"></datalist>
+              <button id="assign" class="button small primary" type="button">应用到勾选</button>
+              <button id="ungroup" class="button small" type="button">清除分组</button>
+              <button id="undo-group" class="button quiet small" type="button">撤销</button>
+              </div>
+            </div>
+            <div class="batchbar options">
+              <label class="check"><input id="append-group" type="checkbox" checked>分组名作后缀</label>
+              <select id="separator" aria-label="后缀分隔符"><option value="-">-Red</option><option value="_">_Red</option><option value="—">—Red</option></select>
+              <select id="tag-position" aria-label="后缀位置"><option value="end">文件名末尾</option><option value="base">紧跟原名</option></select>
+              <label class="check"><input id="group-folders" type="checkbox" checked>按分组存入子文件夹</label>
+            </div>
+            <output id="name-example" class="hint" aria-live="polite"></output>
+          </div>
+          <p class="hint indent" id="group-summary"></p>
+        </fieldset>
+        <ol id="file-list" class="file-list" hidden></ol>
+        <p id="file-notice" class="notice" role="status" hidden></p>
+      </section>
+
+      <section class="panel preview-panel" aria-labelledby="preview-title">
+        <div class="panel-head preview-head">
+          <h2 id="preview-title">预览</h2>
+          <div id="preview-tabs" class="segment compact" role="group" aria-label="预览版本" hidden>
+            <button data-view="layout" type="button" aria-pressed="true">构图</button>
+            <button data-view="original" type="button" aria-pressed="false">原图</button>
+            <button data-view="output" type="button" aria-pressed="false" disabled>导出图</button>
+          </div>
+        </div>
+        <div id="variants" class="variant-list" role="group" aria-label="选择预览规格" hidden></div>
+        <label id="variant-fit-tools" class="variant-fit hint" hidden>当前端适配
+          <select id="variant-fit">
+            <option value="">跟随导出设置</option>
+            <option value="smart">自动重排</option>
+            <option value="contain">等比补边</option>
+            <option value="cover">裁剪铺满</option>
+          </select>
+        </label>
+        <div id="stage" class="stage empty">
+          <div id="placeholder" class="placeholder"><svg class="icon" aria-hidden="true"><use href="#icon-photo"/></svg>添加图片后预览</div>
+          <canvas id="preview-canvas" class="preview-canvas" aria-label="图片预览" hidden></canvas>
+          <img id="output-image" class="output-image" alt="实际导出的图片" hidden>
+        </div>
+        <div id="crop-tools" class="cropping" hidden>
+          <label for="zoom" class="hint">构图缩放</label>
+          <input id="zoom" type="range" min="50" max="100" value="100" step="1">
+          <button id="reset-crop" class="button quiet small" type="button">重置</button>
+        </div>
+        <div id="preview-footer" class="preview-footer" hidden>
+          <div>
+            <p id="preview-dimensions" class="hint"></p>
+            <p id="preview-hint" class="hint"></p>
+          </div>
+          <div class="row">
+            <button id="inspect" class="button small" type="button" aria-pressed="false" hidden>100% 查看</button>
+            <button id="preview-export" class="button small" type="button">预览压缩</button>
+          </div>
+        </div>
+        <p id="preview-result" class="result indent" role="status" hidden></p>
+      </section>
+
+      <aside class="panel settings-panel" aria-labelledby="settings-title">
+        <div class="panel-head">
+          <h2 id="settings-title">导出设置</h2>
+          <button id="reset-item" class="button quiet small" type="button" hidden>跟随整批</button>
+        </div>
+        <div id="scope" class="segment stretch" role="group" aria-label="设置应用范围">
+          <button data-scope="batch" aria-pressed="true" type="button">整批设置</button>
+          <button data-scope="item" aria-pressed="false" type="button" disabled>仅当前图片</button>
+        </div>
+        <p id="scope-hint" class="hint indent" hidden></p>
+        <fieldset id="settings-fields">
+          <div class="setting">
+            <p id="format-label" class="label">导出格式</p>
+            <div id="format" class="segment stretch" role="group" aria-labelledby="format-label">
+              <button data-format="jpeg" aria-pressed="true" type="button">JPG</button>
+              <button data-format="webp" aria-pressed="false" type="button">WebP</button>
+              <button data-format="png" aria-pressed="false" type="button">PNG</button>
+            </div>
+          </div>
+          <div class="setting">
+            <label for="preset">尺寸预设</label>
+            <select id="preset"></select>
+            <div id="edge-tools" class="indent" hidden>
+              <label for="edge" class="hint">最长边（px）</label>
+              <input id="edge" type="number" min="1" max="10000" value="1600">
+            </div>
+            <div id="custom-tools" class="indent" hidden>
+              <div class="control-pair">
+                <label class="hint">宽（px） <input id="width" type="number" min="1" max="10000" value="1600"></label>
+                <label class="hint">高（px） <input id="height" type="number" min="1" max="10000" value="1600"></label>
+              </div>
+              <button id="save-size" class="button small indent" type="button">收藏尺寸</button>
+            </div>
+            <p id="preset-hint" class="hint facts" hidden></p>
+            <div id="pair-tools" hidden>
+              <label class="check"><input id="both-variants" type="checkbox">每张图都生成桌面和移动两种尺寸</label>
+              <p class="hint indent" id="pair-note"></p>
+            </div>
+          </div>
+          <div id="geometry-tools" class="setting" hidden>
+            <p id="geometry-label" class="label">适配方式</p>
+            <div id="fit-mode" class="segment stretch" role="group" aria-labelledby="geometry-label">
+              <button data-fit="smart" aria-pressed="true" type="button">自动重排</button>
+              <button data-fit="contain" aria-pressed="false" type="button">等比补边</button>
+              <button data-fit="cover" aria-pressed="false" type="button">裁剪铺满</button>
+            </div>
+            <p id="fit-hint" class="hint indent"></p>
+          </div>
+          <div id="background-tools" class="setting">
+            <p id="bg-label" class="label">背景</p>
+            <div class="row">
+              <select id="background" aria-labelledby="bg-label">
+                <option value="white">纯白</option>
+                <option value="transparent">保留透明</option>
+                <option value="color">自定义颜色</option>
+              </select>
+              <input id="color" aria-label="自定义背景颜色" type="color" value="#ffffff" hidden>
+            </div>
+          </div>
+          <div class="setting">
+            <p id="compression-label" class="label">压缩方式</p>
+            <div id="compression" class="segment stretch" role="group" aria-labelledby="compression-label">
+              <button data-compression="quality" aria-pressed="true" type="button">画质优先</button>
+              <button data-compression="limit" aria-pressed="false" type="button">限制体积</button>
+            </div>
+            <div id="quality-tools" class="indent">
+              <div class="row hint"><label for="quality">编码画质</label><output id="quality-value" for="quality">88</output></div>
+              <input id="quality" type="range" min="25" max="100" step="1" value="88">
+            </div>
+            <div id="limit-tools" class="indent" hidden>
+              <label for="limit" class="hint">单张体积上限（KB）</label>
+              <input id="limit" type="number" min="1" max="100000" value="500">
+              <label id="shrink-tools" class="check"><input id="shrink" type="checkbox">需要时允许等比缩小像素</label>
+            </div>
+            <p id="png-hint" class="hint indent" hidden>PNG 无损导出，体积受图像内容影响。</p>
+          </div>
+          <div class="setting divider">
+            <label for="filename-language" class="indent">文件名语言</label>
+            <select id="filename-language">
+              <option value="original">沿用原命名</option>
+              <option value="english">英文文件名</option>
+            </select>
+            <p class="hint indent" id="english-name-hint" hidden>规格标识和常见颜色转为英文。原名无字母或数字时使用 Image 编号，前后缀可填写英文。</p>
+          </div>
+          <div class="setting">
+            <label for="prefix">文件名前缀 <span class="hint">（整批选填）</span></label>
+            <input id="prefix" type="text" maxlength="50" placeholder="例如产品名或 SKU">
+          </div>
+          <div class="setting" id="group-options" hidden>
+            <p class="label">分组目录</p>
+            <label class="check" id="create-row"><input id="create-folders" type="checkbox">自动创建缺少的子文件夹</label>
+            <p class="hint indent" id="folder-policy"></p>
+          </div>
+          <div class="setting">
+            <p id="delivery-label" class="label">下载方式</p>
+            <div id="delivery" class="segment stretch" role="group" aria-labelledby="delivery-label">
+              <button data-delivery="images" aria-pressed="true" type="button">单独图片</button>
+              <button data-delivery="zip" aria-pressed="false" type="button">ZIP 压缩包</button>
+            </div>
+          </div>
+          <div class="setting">
+            <p class="label">保存位置</p>
+            <div class="folder-row">
+              <button id="choose-folder" class="button small" type="button">选择文件夹</button>
+              <button id="reset-folder" class="button quiet small" type="button" hidden>恢复浏览器默认</button>
+              <output id="folder-name" class="hint" aria-live="polite">浏览器默认下载位置</output>
+            </div>
+            <details id="group-destinations" class="hint indent" hidden>
+              <summary id="group-destinations-summary">按组指定保存位置</summary>
+              <p class="hint indent">已指定的组直接保存到所选文件夹。其他组使用总目录下的同名子文件夹。</p>
+              <div id="group-targets" class="group-targets indent"></div>
+            </details>
+          </div>
+        </fieldset>
+        <div class="actions">
+          <button id="export-one" class="button" type="button" disabled>下载当前图片</button>
+          <button id="export-all" class="button primary" type="button" disabled><svg class="icon" aria-hidden="true"><use href="#icon-down"/></svg>下载全部</button>
+        </div>
+        <p id="export-count" class="hint indent" hidden></p>
+        <details class="hint indent" id="plan" hidden>
+          <summary>预计导出路径（保存时同名顺延）</summary>
+          <div id="paths" class="paths facts"></div>
+        </details>
+        <p id="export-status" class="export-status" role="status" hidden></p>
+        <button id="retry" class="button small indent" type="button" hidden>仅重试未导出项</button>
+        <details id="report" class="hint indent" hidden>
+          <summary>上次导出记录</summary>
+          <div id="report-lines" class="paths facts"></div>
+        </details>
+      </aside>
+    </main>
+  </div>
+  <script>
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const makeSize = (id, label, width, height, suffix = id, englishSuffix = suffix) => ({
+      id, label, width, height, suffix, englishSuffix,
+    });
+    const makePair = (id, label, ...variants) => ({ id, label, variants });
+    const presetGroups = [
+      {
+        label: "通用",
+        items: [
+          { id: "original", label: "保持原尺寸" },
+          { id: "edge", label: "限制最长边" },
+          { id: "custom", label: "自定义宽高" },
+          makeSize("square", "通用方图", 1080, 1080, "1080x1080"),
+          makeSize("portrait", "通用竖图", 1080, 1350, "1080x1350"),
+          makeSize("landscape-4x3", "通用横图 · 4:3", 1200, 900, "1200x900"),
+          makeSize("wide", "通用横图", 1920, 1080, "1920x1080"),
+        ],
+      },
+      {
+        label: "亚马逊 · 商品主图／副图",
+        kind: "listing",
+        items: [
+          makeSize("main-1600", "商品图 · 方图", 1600, 1600, "商品图-1600", "product-1600"),
+          makeSize("main-1500", "商品图 · 方图", 1500, 1500, "商品图-1500", "product-1500"),
+          makeSize("main-portrait", "商品图 · 竖图", 1200, 1500, "商品图-竖版", "product-portrait"),
+          makeSize("main-2000", "商品图 · 方图", 2000, 2000, "商品图-2000", "product-2000"),
+        ],
+      },
+      {
+        label: "亚马逊 · 基础 A+",
+        kind: "aplus",
+        items: [
+          makeSize("standard-header", "顶部大图", 970, 600, "基础A+-顶部大图", "standard-a-plus-header"),
+          makeSize("standard-overlay", "叠字横幅", 970, 300, "基础A+-叠字横幅", "standard-a-plus-overlay"),
+          makeSize("standard-square", "单图／三图（每张）", 300, 300, "基础A+-方图", "standard-a-plus-square"),
+          makeSize("standard-four", "四图横排（每张）", 220, 200, "基础A+-四图横排", "standard-a-plus-four-images"),
+          makeSize("standard-grid", "四宫格（每张）", 135, 135, "基础A+-四宫格", "standard-a-plus-grid"),
+          makeSize("standard-sidebar-main", "侧栏模块 · 主图", 300, 400, "基础A+-侧栏主图", "standard-a-plus-sidebar-main"),
+          makeSize("standard-sidebar-side", "侧栏模块 · 侧图", 300, 175, "基础A+-侧栏侧图", "standard-a-plus-sidebar-image"),
+          makeSize("standard-compare", "商品对比表（每张）", 150, 300, "基础A+-对比表", "standard-a-plus-comparison"),
+          makeSize("standard-logo", "品牌 Logo", 600, 180, "基础A+-Logo", "standard-a-plus-logo"),
+        ],
+      },
+      {
+        label: "亚马逊 · 高级 A+",
+        kind: "aplus",
+        items: [
+          { id: "split-banner", label: "上下切割 · 两张", width: 1464, height: 600 },
+          makePair(
+            "premium-pair", "全宽横幅 · 双端（移动 600 × 450）",
+            makeSize("desktop", "桌面端", 1464, 600, "高级A+-桌面", "premium-a-plus-desktop"),
+            makeSize("mobile", "移动端", 600, 450, "高级A+-移动-600x450", "premium-a-plus-mobile-600x450"),
+          ),
+          makePair(
+            "premium-pair-large", "全宽横幅 · 双端（移动 1200 × 900）",
+            makeSize("desktop", "桌面端", 1464, 600, "高级A+-桌面", "premium-a-plus-desktop"),
+            makeSize("mobile", "移动端", 1200, 900, "高级A+-移动-1200x900", "premium-a-plus-mobile-1200x900"),
+          ),
+          makeSize("premium-desktop", "全宽横幅 · 桌面端", 1464, 600, "高级A+-桌面", "premium-a-plus-desktop"),
+          makeSize("premium-mobile", "全宽横幅 · 移动端", 600, 450, "高级A+-移动-600x450", "premium-a-plus-mobile-600x450"),
+          makeSize("premium-mobile-large", "全宽横幅 · 移动端", 1200, 900, "高级A+-移动-1200x900", "premium-a-plus-mobile-1200x900"),
+          makeSize("premium-single", "单图文", 800, 600, "高级A+-单图文", "premium-a-plus-single-image"),
+          makeSize("premium-dual", "双图文（每张）", 650, 350, "高级A+-双图文", "premium-a-plus-two-images"),
+          makeSize("premium-grid", "四栏图／三列对比图（每张）", 300, 225, "高级A+-栏图", "premium-a-plus-column"),
+          makeSize("premium-scroller", "滚动对比表（每张）", 200, 225, "高级A+-滚动对比", "premium-a-plus-scrolling-comparison"),
+          makePair(
+            "premium-compare-pair", "对比轮播 · 桌面＋移动（每组）",
+            makeSize("desktop", "桌面端", 488, 700, "高级A+-对比轮播-桌面", "premium-a-plus-comparison-carousel-desktop"),
+            makeSize("mobile", "移动端", 600, 450, "高级A+-对比轮播-移动", "premium-a-plus-comparison-carousel-mobile"),
+          ),
+          makeSize("premium-compare", "对比轮播 · 桌面端", 488, 700, "高级A+-对比轮播-桌面", "premium-a-plus-comparison-carousel-desktop"),
+        ],
+      },
+      {
+        label: "亚马逊 · 品牌故事",
+        kind: "aplus",
+        items: [
+          makePair(
+            "brand-pair", "品牌背景 · 桌面＋移动",
+            makeSize("desktop", "桌面端", 1464, 625, "品牌故事-桌面", "brand-story-desktop"),
+            makeSize("mobile", "移动端", 463, 625, "品牌故事-移动", "brand-story-mobile"),
+          ),
+          makeSize("brand-desktop", "品牌背景 · 桌面端", 1464, 625, "品牌故事-桌面", "brand-story-desktop"),
+          makeSize("brand-mobile", "品牌背景 · 移动端", 463, 625, "品牌故事-移动", "brand-story-mobile"),
+          makeSize("brand-focus", "焦点图", 362, 453, "品牌故事-焦点图", "brand-story-focus"),
+          makeSize("brand-logo", "品牌 Logo", 315, 145, "品牌故事-Logo", "brand-story-logo"),
+          makeSize("brand-asin", "商品卡（每张）", 166, 182, "品牌故事-商品卡", "brand-story-product-card"),
+        ],
+      },
+    ];
+
+    const defaults = {
+      format: "jpeg", preset: "original", edge: 1600, width: 1600, height: 1600,
+      fit: "smart", background: "white", color: "#ffffff", compression: "quality",
+      quality: 88, limit: 500, shrink: false, bothVariants: false,
+    };
+    const formats = {
+      jpeg: { mime: "image/jpeg", extension: "jpg", label: "JPG" },
+      webp: { mime: "image/webp", extension: "webp", label: "WebP" },
+      png: { mime: "image/png", extension: "png", label: "PNG" },
+    };
+    const amazonLimit = 2000000;
+    const maxPixels = 64000000;
+    const presetStorage = "picture-workbench-sizes-v1";
+    const state = {
+      batch: { ...defaults },
+      favorites: readFavorites(),
+      files: [],
+      sequence: 0,
+      selected: null,
+      naming: "batch", checked: new Set(), anchor: null, undoGroups: null, retry: new Set(),
+      scope: "batch",
+      view: "layout",
+      busy: false,
+      loading: false,
+      prefix: "",
+      delivery: "images",
+      directory: null,
+      groupDirectories: new Map(),
+      choosingFolder: false,
+    };
+    const preview = { revision: 0, source: null, outputUrl: "", drag: null, inspect: false };
+    const activeFile = () => state.files.find((item) => item.id === state.selected);
+    const effectiveSettings = (item) => item?.settings ?? state.batch;
+    const hasIndividualSettings = (item) => Boolean(item?.settings || item?.variantFits.size);
+    const panelSettings = () => state.scope === "item" ? effectiveSettings(activeFile()) : state.batch;
+    const inputRange = (value, min, max) => Math.min(max, Math.max(min, value));
+    const dimensions = (width, height) => width + " × " + height;
+    const pressed = (parent, key, value) => {
+      for (const button of $(parent).querySelectorAll("button")) {
+        if (button.dataset[key] !== undefined) {
+          button.setAttribute("aria-pressed", String(button.dataset[key] === value));
+        }
+      }
+    };
+
+    function readFavorites() {
+      try {
+        const values = JSON.parse(localStorage.getItem(presetStorage) ?? "[]");
+        return values.filter(({ width, height }) =>
+          Number.isInteger(width) && Number.isInteger(height) && width > 0 && height > 0
+          && width <= 10000 && height <= 10000 && width * height <= maxPixels
+        ).slice(0, 30);
+      } catch {
+        return [];
+      }
+    }
+
+    function populatePresets() {
+      const select = $("preset");
+      const currentValue = select.value;
+      const favorites = state.favorites.map(({ width, height }) =>
+        makeSize("saved-" + width + "-" + height, "自定义", width, height, width + "x" + height)
+      );
+      select.replaceChildren();
+      state.presets = new Map();
+      for (const group of [...presetGroups, { label: "收藏尺寸", items: favorites }]) {
+        if (group.items.length === 0) continue;
+        const options = document.createElement("optgroup");
+        options.label = group.label;
+        for (const preset of group.items) {
+          state.presets.set(preset.id, { ...preset, kind: group.kind ?? "general", category: group.label });
+          const size = preset.width ? dimensions(preset.width, preset.height) : "";
+          options.append(new Option(size ? preset.label + " · " + size : preset.label, preset.id));
+        }
+        select.append(options);
+      }
+      if (currentValue) select.value = currentValue;
+    }
+
+    const fullBanner = (id) => id === "premium-pair" || id === "premium-pair-large";
+    // Use the same width threshold for the source badges and full-banner routing.
+    function sourceRole({ width, height }) {
+      if (width / height >= 1.65) return "desktop";
+      return width > height ? "mobile" : "other";
+    }
+
+    function sourceRatio({ width, height }) {
+      const ratio = width / height;
+      const common = [[16,9], [4,3], [21,9], [3,1], [3,2], [16,10], [5,4], [1,1], [3,4], [4,5], [9,16]];
+      for (const [a,b] of common) {
+        if (Math.abs(ratio * b / a - 1) <= .015) {
+          return (width * b === height * a ? "" : "≈") + a + ":" + b;
+        }
+      }
+      return ratio.toFixed(2) + ":1";
+    }
+
+    function variantsFor(item, settings) {
+      const preset = state.presets.get(settings.preset);
+      if (preset.id === "split-banner") {
+        const mid = Math.floor(item.height / 2);
+        return ["上", "下"].map((label, i) => ({
+          ...makeSize("slice-" + i, label + "半张", 1464, 600, "0" + (i + 1) + "-" + label + "-1464x600",
+            i ? "02-bottom-1464x600" : "01-top-1464x600"),
+          fixed: true, slice: { y: i ? mid : 0, height: i ? item.height - mid : mid },
+        }));
+      }
+      if (preset.variants) {
+        const variants = preset.variants.map((variant) => ({ ...variant, id: preset.id + "-" + variant.id, fixed: true }));
+        const match = variants.find(({ width, height }) => item.width * height === item.height * width);
+        if (settings.bothVariants) return variants;
+        if (match) return [{ ...match, keepLayout: true }];
+        // Full-width sets use two separate masters. Never stretch a near match.
+        if (fullBanner(preset.id)) return [{ ...variants[sourceRole(item) === "desktop" ? 0 : 1], routed: true }];
+        return variants;
+      }
+      if (preset.width) return [{ ...preset, fixed: true }];
+      if (preset.id === "custom") {
+        const suffix = settings.width + "x" + settings.height;
+        const variant = makeSize("custom-" + suffix, preset.label, settings.width, settings.height, suffix);
+        return [{ ...variant, fixed: true }];
+      }
+      const scale = preset.id === "edge" ? Math.min(1, settings.edge / Math.max(item.width, item.height)) : 1;
+      return [{
+        id: preset.id, label: preset.label, suffix: "",
+        width: Math.max(1, Math.round(item.width * scale)),
+        height: Math.max(1, Math.round(item.height * scale)),
+        fixed: false,
+      }];
+    }
+
+    function frameKey(variant, settings) {
+      return variant.id + "/" + settings.fit;
+    }
+
+    function keepWithinFrame(position, target, drawn, start, end) {
+      const overflow = drawn - target;
+      if (overflow < .0001) return position;
+      const minimum = Math.max(0, (end * drawn - target) / overflow);
+      const maximum = Math.min(1, start * drawn / overflow);
+      return inputRange(position, minimum, maximum);
+    }
+
+    function frameFor(item, variant, settings) {
+      // Keep the two inner edges touching even if the outside edges need padding.
+      const y = variant.slice ? (variant.slice.y ? 0 : 1) : .5;
+      return item.frames.get(frameKey(variant, settings)) ?? { x: .5, y, zoom: 1 };
+    }
+
+    function outputSignature(item, variant, settings) {
+      const frame = frameFor(item, variant, settings);
+      return JSON.stringify([settings, variant.width, variant.height, variant.keepLayout, frame.x, frame.y, frame.zoom]);
+    }
+
+    function resultFor(item, variant, settings) {
+      const result = item.outputs.get(variant.id);
+      return result?.signature === outputSignature(item, variant, settings) ? result : undefined;
+    }
+
+    function settingsForVariant(item, variant, shared) {
+      const fit = item.variantFits.get(variant.id);
+      return fit && fit !== shared.fit ? { ...shared, fit } : shared;
+    }
+
+    function currentPreview() {
+      const item = activeFile();
+      if (!item) return null;
+      const shared = effectiveSettings(item);
+      const variants = variantsFor(item, shared);
+      const variant = variants.find((option) => option.id === item.variant) ?? variants[0];
+      const settings = settingsForVariant(item, variant, shared);
+      return { item, settings, shared, variants, variant, result: resultFor(item, variant, settings) };
+    }
+
+    function applyPreset(settings, id) {
+      const previous = state.presets.get(settings.preset);
+      const next = state.presets.get(id);
+      if (!next) return {};
+      if (next.kind === "listing") {
+        return { preset: id, format: "jpeg", fit: "contain", background: "white", compression: "quality" };
+      }
+      if (id === "split-banner" && previous.id === id) return {};
+      if (id === "split-banner") return { preset: id, fit: "contain", format: "jpeg", compression: "limit", limit: 1950 };
+      if (previous.id === "split-banner" && next.kind === "aplus") return { preset: id, fit: "smart" };
+      if (next.kind === "aplus") {
+        if (previous.kind === "aplus") return { preset: id };
+        return { preset: id, format: "jpeg", fit: "smart", background: "white", compression: "limit", limit: 1950 };
+      }
+      if (previous.kind !== "general") {
+        return { preset: id, fit: "smart", compression: "quality", limit: defaults.limit };
+      }
+      return { preset: id };
+    }
+
+    function updateSettings(changes) {
+      const item = activeFile();
+      if (state.scope === "item" && item) {
+        item.settings = { ...effectiveSettings(item), ...changes };
+        item.outputs.clear();
+      } else {
+        state.batch = { ...state.batch, ...changes };
+        for (const file of state.files) {
+          if (!file.settings) file.outputs.clear();
+        }
+      }
+      state.view = "layout";
+      preview.drag = null;
+      $("preview-canvas").classList.remove("dragging");
+      setStatus("export-status", "");
+      render();
+    }
+
+    function setStatus(id, message, warning = false) {
+      const target = $(id);
+      target.textContent = message;
+      target.hidden = !message;
+      target.classList.toggle("warn", warning);
+    }
+
+    const sizeFormatter = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 1 });
+    function formatSize(bytes) {
+      if (bytes >= 1000000) return sizeFormatter.format(bytes / 1000000) + " MB";
+      if (bytes >= 1000) return sizeFormatter.format(bytes / 1000) + " KB";
+      return bytes + " B";
+    }
+
+    function renderControls() {
+      const item = activeFile();
+      const settings = panelSettings();
+      const preset = state.presets.get(settings.preset);
+      const fixed = Boolean(preset.width || preset.variants || preset.id === "custom");
+      const blocked = state.busy || state.loading || state.choosingFolder;
+      pressed("scope", "scope", state.scope);
+      $("scope").querySelector('[data-scope="batch"]').disabled = blocked;
+      $("scope").querySelector('[data-scope="item"]').disabled = blocked || !item;
+      $("reset-item").hidden = !hasIndividualSettings(item) || state.scope !== "item";
+      $("reset-item").disabled = blocked;
+      const customCount = state.files.filter(hasIndividualSettings).length;
+      const scopeHint = state.scope === "item"
+        ? (hasIndividualSettings(item) ? "这张图使用独立设置。" : "修改后仅应用到所选图片。")
+        : customCount ? customCount + " 张图片使用独立设置。" : "";
+      $("scope-hint").textContent = scopeHint;
+      $("scope-hint").hidden = !scopeHint;
+      $("settings-fields").disabled = blocked;
+      pressed("format", "format", settings.format);
+      $("format").querySelector('[data-format="webp"]').disabled = preset.kind !== "general";
+      $("preset").value = settings.preset;
+      $("edge-tools").hidden = preset.id !== "edge";
+      $("custom-tools").hidden = preset.id !== "custom";
+      for (const key of ["edge", "width", "height", "color", "quality", "limit"]) $(key).value = settings[key];
+      const pairSizes = preset.variants?.map((variant) =>
+        variant.label + " " + dimensions(variant.width, variant.height)
+      ).join(" / ");
+      $("preset-hint").textContent = preset.kind === "listing"
+        ? "商品图默认用 JPG 和纯白补边。已有背景可在预览中检查。"
+        : preset.kind === "aplus"
+          ? [pairSizes ? pairSizes + " px" : preset.category, "单张小于 2 MB"].join(" · ")
+          : "";
+      if (preset.id === "split-banner") {
+        $("preset-hint").textContent = "从中间上下切开，每张输出 1464 × 600。建议原稿 1464 × 1200 或 2928 × 2400。比例不符默认保留整图、外侧补边。可改用裁剪铺满，默认上下拼接处对齐。";
+      }
+      $("preset-hint").hidden = !$("preset-hint").textContent;
+      $("pair-tools").hidden = !preset.variants;
+      $("both-variants").checked = settings.bothVariants;
+      $("pair-note").textContent = fullBanner(preset.id)
+        ? "默认每图只出一端。宽高比 ≥ 1.65 归桌面长图，其余归移动端。可用单端预设指定。"
+        : "默认按原图比例保留已排好的桌面稿或移动稿。";
+      $("geometry-tools").hidden = !fixed;
+      $("fit-mode").querySelector('[data-fit="smart"]').hidden = preset.id === "split-banner";
+      pressed("fit-mode", "fit", settings.fit);
+      $("fit-hint").textContent = {
+        smart: "同比例直接缩放。横幅优先保留主体，必要时裁去边缘，请核对文字和商品。",
+        contain: "原图等比缩放，空出的区域用所选背景填充。",
+        cover: "超出画布的部分会被裁掉，可在预览中调整取景。",
+      }[settings.fit];
+      $("background").querySelector('[value="transparent"]').disabled = settings.format === "jpeg";
+      $("background").value = settings.background;
+      $("color").hidden = settings.background !== "color";
+      pressed("compression", "compression", settings.compression);
+      $("quality-tools").hidden = settings.compression !== "quality" || settings.format === "png";
+      $("quality-value").value = settings.quality;
+      $("limit-tools").hidden = settings.compression !== "limit";
+      $("shrink-tools").hidden = fixed;
+      $("shrink").checked = settings.shrink;
+      $("png-hint").hidden = settings.format !== "png";
+      $("export-one").disabled = !item || blocked;
+      $("export-all").disabled = state.files.length === 0 || blocked;
+      pressed("delivery", "delivery", state.delivery);
+      const canPickFolder = typeof window.showDirectoryPicker === "function";
+      $("choose-folder").disabled = !canPickFolder || blocked;
+      $("reset-folder").hidden = !state.directory;
+      const splitImages = state.delivery === "images" && groupedFolders();
+      $("choose-folder").textContent = splitImages ? "选择总文件夹" : "选择文件夹";
+      const english = usesEnglishNames();
+      $("english-name-hint").hidden = !english;
+      const separator = $("separator");
+      separator.querySelector('[value="—"]').disabled = english;
+      if (english && separator.value === "—") separator.value = "-";
+      const plan = buildPlan(state.files);
+      const needsFolder = state.delivery === "images" && requiresSharedDirectory(plan) && !state.directory;
+      $("folder-name").textContent = state.directory
+        ? (splitImages ? "总目录「" : "保存到「") + state.directory.name + "」"
+        : splitImages ? (needsFolder ? "未选择总目录" : "各组已指定文件夹")
+        : canPickFolder ? "浏览器默认下载位置" : "此浏览器使用默认下载位置";
+      renderGroups(blocked, plan);
+      const count = plan.length;
+      const retryCount = plan.filter((task) => state.retry.has(task.key)).length;
+      $("retry").hidden = !retryCount;
+      $("retry").disabled = blocked;
+      $("retry").textContent = "仅重试未导出项 (" + retryCount + ")";
+      const pending = plan.filter((task) => task.pending).length;
+      $("export-count").hidden = $("plan").hidden = !count;
+      $("export-count").textContent = (state.delivery === "zip" ? "下载全部预计打包 " : "下载全部预计保存 ") + (count - pending) + " 张图片"
+        + (pending ? " · " + pending + " 张待分组" : "") + (needsFolder ? (splitImages ? " · 需选择总文件夹" : " · 需选择文件夹") : "");
+      $("paths").textContent = plan.map((task) => (task.pending ? "待分组 · " : "") + task.path).join("\n");
+      $("choose-files").disabled = blocked;
+      $("clear-files").disabled = blocked;
+    }
+
+    function selectMatching(matches) {
+      state.checked = new Set(state.files.filter(matches).map((item) => item.id));
+      state.anchor = null;
+      syncChecks();
+    }
+
+    function groupDraft() {
+      return state.naming === "groups" ? $("group-name").value.trim().normalize("NFC") : "";
+    }
+
+    function batchSuffix() {
+      return safeName($("batch-suffix").value.trim().normalize("NFC").replace(/^[-_—]+/, ""), "");
+    }
+
+    function singleRoot() {
+      const root = state.files[0]?.sourceRoot;
+      return root && state.files.every((item) => item.sourceRoot === root) ? root : "";
+    }
+
+    function showNameExample(plan) {
+      if (!state.files.length) return;
+      const draft = groupDraft();
+      const first = state.files.find((item) => state.checked.has(item.id));
+      const example = $("name-example");
+      const valid = validGroup(draft);
+      $("assign").disabled = !first || !valid;
+      example.classList.toggle("pending", Boolean(draft));
+      const lastAssigned = state.files.find((item) => item.group && state.undoGroups?.has(item.id));
+      const sample = first || (state.naming === "batch" ? activeFile() : lastAssigned) || (activeFile()?.group ? activeFile() : state.files.find((item) => item.group)) || state.files[0];
+      const batch = state.naming === "batch";
+      const rawGroup = batch ? batchSuffix() || singleRoot() : draft || sample.group;
+      const group = (usesEnglishNames() ? englishFileTag(rawGroup) : rawGroup) || "Red";
+      for (const option of $("separator").options) {
+        const text = option.value + (group.length > 12 ? group.slice(0, 11) + "…" : group);
+        if (option.textContent !== text) option.textContent = text;
+      }
+      if (draft && !valid) {
+        example.textContent = "请输入有效的单层分组名，不能包含路径或特殊字符。";
+        return;
+      }
+      if (!first && draft) {
+        example.textContent = "请先勾选要应用的图片。";
+        return;
+      }
+      const items = draft ? state.files.map((item) =>
+        state.checked.has(item.id) ? { ...item, group: draft } : item) : state.files;
+      const outputs = (draft || !plan ? buildPlan(items) : plan).filter((task) => task.item.id === sample.id);
+      if (!batch && !draft && !sample.group && !outputs[0].pending) {
+        example.textContent = "勾选图片，输入分组名后点「应用到勾选」。原图保留。";
+        return;
+      }
+      const lead = batch ? "整批直接保存 · 示例 " : draft ? "待应用 · " + state.checked.size + " 张，示例 " :
+        outputs[0].pending ? "此图待分组 · " : "预计导出 · ";
+      example.textContent = lead + outputs.map((task) => task.path).join(" 、 ");
+    }
+
+    function syncChecks(plan) {
+      const n = state.checked.size;
+      $("check-all").checked = n > 0 && n === state.files.length;
+      $("check-all").indeterminate = n > 0 && n < state.files.length;
+      $("export-checked").textContent = "下载勾选 (" + n + ")";
+      $("export-checked").disabled = $("ungroup").disabled = !n;
+      for (const button of $("group-tools").querySelectorAll("[data-pick-role]")) {
+        const role = button.dataset.pickRole;
+        const files = state.files.filter((item) => sourceRole(item) === role);
+        const label = {desktop: "桌面长图", mobile: "移动端", other: "其他"}[role];
+        button.hidden = role === "other" && !files.length;
+        button.disabled = !files.length;
+        button.textContent = "勾选" + label + " " + files.length;
+        button.title = "只勾选" + label + "，替换当前勾选";
+        button.setAttribute("aria-pressed", String(n > 0 && n === files.length && files.every((item) => state.checked.has(item.id))));
+      }
+      showNameExample(plan);
+      for (const row of $("file-list").children) row.querySelector(".pick").checked = state.checked.has(+row.dataset.id);
+    }
+
+    function renderGroups(blocked, plan) {
+      $("import-folder").hidden = !("webkitdirectory" in $("folder-input"));
+      $("import-folder").disabled = $("group-tools").disabled = blocked;
+      $("group-tools").hidden = !state.files.length;
+      $("undo-group").disabled = !state.undoGroups;
+      const counts = new Map();
+      for (const { group } of state.files) counts.set(group, (counts.get(group) || 0) + 1);
+      const hasPending = groupedFolders() && counts.has("");
+      const batch = state.naming === "batch";
+      pressed("naming-mode", "naming", state.naming);
+      $("group-inputs").hidden = $("append-group").parentElement.hidden = $("group-folders").parentElement.hidden = batch;
+      $("batch-inputs").hidden = !batch;
+      const root = singleRoot();
+      $("use-root").hidden = !root;
+      $("use-root").textContent = "用文件夹名 " + root;
+      $("reset-suffix").hidden = !$("batch-suffix").value;
+      $("group-summary").hidden = batch;
+      $("pick-ungrouped").hidden = batch || !counts.has("") || counts.size === 1;
+      $("group-summary").textContent = [...counts].map(([g,n]) => (g || "未分组") + " " + n +
+        (!g && hasPending ? "（暂不导出）" : "")).join("  ·  ") +
+        (counts.size === 1 && counts.has("") ? "　按 Shift 连选" : "　点击分组标签勾选整组 · 命名样式对整批生效");
+      const groups = [...new Map([...counts.keys()].filter(Boolean).map((group) => [nameKey(group), group])).values()];
+      renderGroupDestinations(groups);
+      $("groups").replaceChildren(...groups.map((name) => new Option(name, name)));
+      $("group-options").hidden = batch || !groups.length;
+      $("tag-position").disabled = $("separator").disabled = !batch && !$("append-group").checked;
+      $("create-row").hidden = state.delivery === "zip" || !groupedFolders() ||
+        groups.every((group) => state.groupDirectories.has(nameKey(group)));
+      $("folder-policy").textContent = !groupedFolders() ? "所有图片保存在同一层。" :
+        "未分组的图片暂不导出。" + (state.delivery === "zip" ? "ZIP 内保留分组目录。" :
+          $("create-row").hidden ? "各组已指定保存位置。" :
+          $("create-folders").checked ? "使用总目录的组会自动创建缺少的子文件夹。" :
+          "使用总目录的组需要已有同名子文件夹。");
+      syncChecks(plan);
+      for (const pick of $("file-list").querySelectorAll(".pick")) pick.disabled = blocked;
+    }
+
+    function renderGroupDestinations(groups) {
+      const details = $("group-destinations");
+      const list = $("group-targets");
+      const canPick = typeof window.showDirectoryPicker === "function";
+      details.hidden = !canPick || state.delivery !== "images" || !groupedFolders();
+      if (details.hidden) {
+        list.replaceChildren();
+        return;
+      }
+      const assigned = groups.filter((group) => state.groupDirectories.has(nameKey(group))).length;
+      $("group-destinations-summary").textContent = "按组指定保存位置" + (assigned ? "（已指定 " + assigned + "/" + groups.length + " 组）" : "");
+      const rows = groups.map((group) => {
+        const key = nameKey(group);
+        const directory = state.groupDirectories.get(key);
+        const row = document.createElement("div");
+        row.className = "group-target";
+        const label = document.createElement("div");
+        const name = document.createElement("strong");
+        name.textContent = group;
+        const location = document.createElement("p");
+        location.className = "hint";
+        location.textContent = directory ? "直接保存到「" + directory.name + "」" : "总目录 / " + group;
+        label.append(name, location);
+        const controls = document.createElement("div");
+        const choose = document.createElement("button");
+        choose.type = "button";
+        choose.className = "button small";
+        choose.textContent = directory ? "更换" : "选择";
+        choose.setAttribute("aria-label", "选择 " + group + " 的文件夹");
+        choose.onclick = () => chooseSaveFolder(false, group);
+        controls.append(choose);
+        if (directory) {
+          const reset = document.createElement("button");
+          reset.type = "button";
+          reset.className = "button quiet small";
+          reset.textContent = "重置";
+          reset.setAttribute("aria-label", group + " 改用总目录");
+          reset.onclick = () => {
+            state.groupDirectories.delete(key);
+            setStatus("export-status", "");
+            renderControls();
+          };
+          controls.append(reset);
+        }
+        row.append(label, controls);
+        return row;
+      });
+      list.replaceChildren(...rows);
+    }
+
+    function changeGroups(group) {
+      group = group?.trim().normalize("NFC") ?? "";
+      if (group && !validGroup(group)) {
+        setStatus("file-notice", "请使用有效的单层文件夹名称，例如 Red。", true);
+        return;
+      }
+      const old = new Map();
+      for (const item of state.files) {
+        if (!state.checked.has(item.id)) continue;
+        old.set(item.id, item.group);
+        item.group = group;
+      }
+      state.undoGroups = old;
+      state.checked.clear();
+      state.anchor = null;
+      $("group-name").value = "";
+      setStatus("file-notice", old.size + " 张图片" + (group ? "已分到 " + group : "已清除分组"));
+      setStatus("export-status", "");
+      renderControls();
+      refreshFileList();
+    }
+
+    function renderFileList() {
+      const list = $("file-list");
+      list.replaceChildren();
+      const fragment = document.createDocumentFragment();
+      for (const item of state.files) {
+        const row = document.createElement("li");
+        row.dataset.id = item.id;
+        const select = document.createElement("button");
+        select.type = "button";
+        select.className = "file-select";
+        select.title = item.name;
+        select.addEventListener("click", () => {
+          state.selected = item.id;
+          state.view = "layout";
+          render();
+        });
+        const thumb = document.createElement("img");
+        thumb.className = "thumb";
+        thumb.alt = "";
+        thumb.loading = "lazy";
+        thumb.src = item.url;
+        const details = document.createElement("span");
+        details.className = "file-details";
+        const title = document.createElement("strong");
+        title.textContent = item.name;
+        const meta = document.createElement("span");
+        meta.className = "file-meta";
+        details.append(title, meta);
+        const role = sourceRole(item);
+        const badge = document.createElement("span");
+        badge.className = "role " + role;
+        const label = role === "desktop" ? "桌面长图" : role === "mobile" ? "移动端" : item.width === item.height ? "方图" : "竖图";
+        const ratio = document.createElement("small");
+        ratio.textContent = sourceRatio(item);
+        badge.append(label, ratio);
+        badge.title = "按原图宽高比估算用途，实际导出以右侧设置为准";
+        select.append(thumb, details, badge);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "button quiet small remove";
+        remove.setAttribute("aria-label", "移除 " + item.name);
+        remove.textContent = "×";
+        remove.addEventListener("click", () => removeFile(item.id));
+        const pick = document.createElement("input");
+        pick.type = "checkbox";
+        pick.className = "pick";
+        pick.setAttribute("aria-label", "勾选 " + item.name);
+        pick.addEventListener("click", (event) => {
+          const from = state.files.findIndex((file) => file.id === state.anchor);
+          const to = state.files.indexOf(item);
+          const start = event.shiftKey && from !== -1 ? from : to;
+          for (let i = Math.min(start, to); i <= Math.max(start, to); i++) {
+            state.checked[pick.checked ? "add" : "delete"](state.files[i].id);
+          }
+          state.anchor = item.id;
+          syncChecks();
+        });
+        const tag = document.createElement("button");
+        tag.type = "button";
+        tag.className = "group-tag";
+        tag.onclick = () => selectMatching((file) => nameKey(file.group) === nameKey(item.group));
+        row.append(pick, select, tag, remove);
+        fragment.append(row);
+      }
+      list.append(fragment);
+    }
+
+    function refreshFileList() {
+      const count = state.files.length;
+      $("file-count").textContent = count ? count + " 张" : "";
+      $("file-list").hidden = count === 0;
+      $("clear-files").hidden = count === 0;
+      $("drop-zone").classList.toggle("has-files", count > 0);
+      const rows = $("file-list").children;
+      for (const [index, item] of state.files.entries()) {
+        const row = rows[index];
+        const settings = effectiveSettings(item);
+        const variants = variantsFor(item, settings);
+        const results = variants.map((variant) => resultFor(item, variant, settingsForVariant(item, variant, settings))).filter(Boolean);
+        const selected = item.id === state.selected;
+        row.classList.toggle("active", selected);
+        const tag = row.querySelector(".group-tag");
+        tag.hidden = state.naming === "batch" || !item.group;
+        tag.textContent = item.group;
+        tag.title = "只勾选 " + item.group + " 组";
+        tag.disabled = state.busy || state.loading || state.choosingFolder;
+        row.querySelector(".file-select").setAttribute("aria-current", String(selected));
+        row.querySelector(".remove").disabled = state.busy || state.loading;
+        const labels = [dimensions(item.width, item.height), formatSize(item.bytes)];
+        if (variants[0]?.routed) labels.push(variants[0].label + " · " + dimensions(variants[0].width, variants[0].height));
+        if (variants[0]?.keepLayout) labels.push(variants[0].label + " · 保持版式");
+        if (hasIndividualSettings(item)) labels.push("独立设置");
+        if (results.length > 0) {
+          labels.push(results.some((result) => result.overLimit)
+            ? "体积超限"
+            : "已编码 " + results.length + "/" + variants.length);
+        }
+        row.querySelector(".file-meta").textContent = labels.join(" · ");
+      }
+    }
+
+    function clearPreviewOutput() {
+      if (preview.outputUrl) {
+        URL.revokeObjectURL(preview.outputUrl);
+        preview.outputUrl = "";
+      }
+      $("output-image").removeAttribute("src");
+    }
+
+    function renderPreview() {
+      const context = currentPreview();
+      const canvas = $("preview-canvas");
+      const output = $("output-image");
+      const blocked = state.busy || state.loading || state.choosingFolder;
+      if (state.view === "output" && !context?.result?.blob) state.view = "layout";
+      const inspectable = state.view === "original" || state.view === "output";
+      const inspect = Boolean(context && inspectable && preview.inspect);
+      $("preview-tabs").hidden = !context;
+      $("preview-footer").hidden = !context;
+      $("placeholder").hidden = Boolean(context);
+      $("stage").classList.toggle("empty", !context);
+      $("stage").classList.toggle("inspect", inspect);
+      $("inspect").hidden = !context || !inspectable;
+      $("inspect").setAttribute("aria-pressed", String(inspect));
+      $("inspect").textContent = inspect ? "适应窗口" : "100% 查看";
+      canvas.hidden = !context || state.view === "output" || inspect;
+      output.hidden = !context || (state.view !== "output" && !inspect);
+      const variantList = $("variants");
+      variantList.hidden = !context || context.variants.length < 2;
+      $("variant-fit-tools").hidden = variantList.hidden;
+      variantList.replaceChildren();
+      if (!context) {
+        preview.revision++;
+        preview.source = null;
+        clearPreviewOutput();
+        canvas.width = canvas.height = 1;
+        $("crop-tools").hidden = true;
+        setStatus("preview-result", "");
+        return;
+      }
+      const { item, settings, shared, variant, variants, result } = context;
+      if (variants.length > 1) {
+        const fit = $("variant-fit");
+        fit.querySelector('[value="smart"]').hidden = Boolean(variant.slice);
+        $("variant-fit-tools").firstChild.textContent = variant.slice ? "当前切片适配 " : "当前端适配 ";
+        fit.value = item.variantFits.get(variant.id) ?? "";
+        fit.options[0].textContent = "跟随设置（" + { smart: "自动重排", contain: "等比补边", cover: "裁剪铺满" }[shared.fit] + "）";
+        fit.disabled = blocked;
+        for (const option of variants) {
+          const button = document.createElement("button");
+          button.className = "button small";
+          button.type = "button";
+          button.textContent = option.label + " · " + dimensions(option.width, option.height);
+          button.setAttribute("aria-pressed", String(option.id === variant.id));
+          button.addEventListener("click", () => {
+            item.variant = option.id;
+            state.view = "layout";
+            renderPreview();
+          });
+          variantList.append(button);
+        }
+      }
+      $("preview-tabs").querySelector('[data-view="output"]').disabled = !result?.blob;
+      pressed("preview-tabs", "view", state.view);
+      const showingLayout = state.view === "layout" && variant.fixed;
+      const adjustable = showingLayout && !variant.keepLayout && settings.fit !== "smart";
+      $("crop-tools").hidden = !adjustable;
+      canvas.classList.toggle("adjustable", adjustable && !blocked);
+      canvas.tabIndex = adjustable && !blocked ? 0 : -1;
+      if (adjustable) {
+        const zoom = $("zoom");
+        const isCover = settings.fit === "cover";
+        zoom.min = isCover ? 100 : 50;
+        zoom.max = isCover ? 250 : 100;
+        zoom.value = Math.round(frameFor(item, variant, settings).zoom * 100);
+        zoom.disabled = blocked;
+        $("reset-crop").disabled = blocked;
+      }
+      const isOriginal = state.view === "original";
+      const isOutput = state.view === "output";
+      const showSource = isOriginal;
+      const width = showSource ? item.width : isOutput ? result.width : variant.width;
+      const height = showSource ? item.height : isOutput ? result.height : variant.height;
+      $("preview-dimensions").textContent =
+        (showSource ? "原图" : isOutput ? "导出图" : "输出尺寸") + "  " + dimensions(width, height) + " px";
+      $("preview-hint").classList.remove("conflict");
+      $("preview-hint").textContent = showingLayout ? compositionHint(context)
+        : isOutput ? "此处显示实际编码后的图片。" : "";
+      $("preview-export").disabled = blocked;
+      $("preview-export").textContent = result?.blob ? "查看导出图" : "预览压缩";
+      if (result) {
+        const percent = Math.round((1 - result.bytes / item.bytes) * 100);
+        const delta = percent > 0 ? "节省 " + percent + "%" : percent < 0 ? "增加 " + -percent + "%" : "体积接近原图";
+        const limit = result.limit ? " · 上限 " + formatSize(result.limit) : "";
+        const message = result.overLimit
+          ? "超出体积限制" + (settings.format === "png" ? "，可尝试改用 JPG" : "，可调整压缩设置")
+          : delta;
+        setStatus(
+          "preview-result",
+          formatSize(item.bytes) + " → " + formatSize(result.bytes) + " · "
+            + dimensions(result.width, result.height) + " px" + limit + " · " + message,
+          result.overLimit,
+        );
+      } else {
+        setStatus("preview-result", "");
+      }
+      clearPreviewOutput();
+      if (isOutput) {
+        preview.revision++;
+        preview.outputUrl = URL.createObjectURL(result.blob);
+        output.src = preview.outputUrl;
+        output.alt = "实际导出的图片";
+      } else if (inspect) {
+        preview.revision++;
+        output.src = item.url;
+        output.alt = "原始图片";
+      } else {
+        drawPreview(context, showSource);
+      }
+    }
+
+    function render() {
+      renderControls();
+      refreshFileList();
+      renderPreview();
+    }
+
+    function loadImage(url) {
+      return new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("浏览器无法读取该图片"));
+        image.src = url;
+      });
+    }
+
+    function placement(item, variant, settings, frame) {
+      const horizontal = variant.width / item.width;
+      const sourceHeight = variant.slice?.height ?? item.height;
+      const vertical = variant.height / Math.max(1, sourceHeight);
+      const base = variant.fixed
+        ? (settings.fit === "cover" ? Math.max(horizontal, vertical) : Math.min(horizontal, vertical))
+        : horizontal;
+      const scale = base * frame.zoom;
+      const width = variant.fixed ? item.width * scale : variant.width;
+      const height = variant.fixed ? sourceHeight * scale : variant.height;
+      return {
+        scale, width, height,
+        x: (variant.width - width) * frame.x,
+        y: (variant.height - height) * frame.y,
+      };
+    }
+
+    function compositionHint({ item, variant, settings }) {
+      if (variant.keepLayout) return "已匹配" + variant.label + "，保持原版式。";
+      if (settings.fit === "smart") return "正在识别图文布局…";
+      const box = placement(item, variant, settings, frameFor(item, variant, settings));
+      const cropped = (span, start, length) => {
+        const visible = Math.min(span, start + length) - Math.max(0, start);
+        return length - visible > .01 ? Math.max(1, Math.round((1 - visible / length) * 100)) : 0;
+      };
+      const horizontal = cropped(variant.width, box.x, box.width);
+      const vertical = cropped(variant.height, box.y, box.height);
+      const trim = [];
+      if (horizontal > 0) trim.push("宽度约 " + horizontal + "%");
+      if (vertical > 0) trim.push("高度约 " + vertical + "%");
+      const hasPadding = box.width < variant.width - .01 || box.height < variant.height - .01;
+      const summary = trim.length ? "将裁去原图" + trim.join("、") : hasPadding ? "完整保留原图，空位补边" : "完整保留原图";
+      const source = variant.slice ? variant.label + "原始 " + dimensions(item.width, variant.slice.height) + " · " : "";
+      return source + summary + (box.scale > 1.005 ? "，需要放大。" : "。") + "可拖动或用方向键调整。";
+    }
+
+    const detectedLayouts = new WeakMap();
+    function pixelMap(image) {
+      const sample = document.createElement("canvas");
+      const scale = Math.min(1, 1050 / Math.max(image.naturalWidth, image.naturalHeight));
+      sample.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      sample.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const painter = sample.getContext("2d");
+      painter.drawImage(image, 0, 0, sample.width, sample.height);
+      const { data } = painter.getImageData(0, 0, sample.width, sample.height);
+      return { width: sample.width, height: sample.height, data };
+    }
+
+    function whiteFrameRows(map) {
+      const { width, height, data } = map;
+      const rows = [];
+      for (let y = 0; y < height; y++) {
+        const spans = [];
+        let start = 0;
+        for (let x = 0; x <= width; x++) {
+          const index = (y * width + x) * 4;
+          const white = x < width && data[index] >= 233 && data[index + 1] >= 233
+            && data[index + 2] >= 233 && data[index + 3] >= 250;
+          if (white) continue;
+          if (x - start >= width * .12) spans.push([start, x]);
+          start = x + 1;
+        }
+        if (spans.length >= 2 && spans.length <= 5) rows.push({ y, spans });
+      }
+      let matched = null;
+      let best = 0;
+      const tolerance = Math.max(3, width * .012);
+      for (const row of rows) {
+        for (const bottom of rows) {
+          const distance = bottom.y - row.y;
+          if (distance < height * .23 || row.spans.length !== bottom.spans.length) continue;
+          const aligned = row.spans.every(([left, right], index) =>
+            Math.abs(left - bottom.spans[index][0]) < tolerance
+            && Math.abs(right - bottom.spans[index][1]) < tolerance
+          );
+          if (!aligned) continue;
+          const score = distance * row.spans.length;
+          if (score > best) {
+            best = score;
+            matched = { top: row.y, bottom: bottom.y + 1, spans: row.spans };
+          }
+        }
+      }
+      return matched;
+    }
+
+    function graphicOpacity(r, g, b) {
+      const dark = inputRange((150 - Math.max(r, g, b)) / 40, 0, 1);
+      const warm = inputRange(Math.min(r - b - 25, g - b - 13) / 30, 0, 1);
+      return Math.max(dark, warm);
+    }
+
+    function artworkBox(map, x0, y0, x1, y1) {
+      let left = x1, top = y1, right = x0, bottom = y0;
+      let hits = 0;
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const i = (y * map.width + x) * 4;
+          if (graphicOpacity(map.data[i], map.data[i + 1], map.data[i + 2]) < .75) continue;
+          left = Math.min(left, x);
+          top = Math.min(top, y);
+          right = Math.max(right, x + 1);
+          bottom = Math.max(bottom, y + 1);
+          hits++;
+        }
+      }
+      if (right - left < 10 || bottom - top < 5 || hits < (right - left) * (bottom - top) * .055) return null;
+      return { left: Math.max(x0, left - 1), top: Math.max(y0, top - 1), right: Math.min(x1, right + 1), bottom: Math.min(y1, bottom + 1) };
+    }
+
+    function sourceRectangle(image, map, box) {
+      const xScale = image.naturalWidth / map.width;
+      const yScale = image.naturalHeight / map.height;
+      return {
+        x: Math.floor(box.left * xScale), y: Math.floor(box.top * yScale),
+        width: Math.ceil((box.right - box.left) * xScale),
+        height: Math.ceil((box.bottom - box.top) * yScale),
+      };
+    }
+
+    function graphicLayer(image, region, banner) {
+      const canvas = document.createElement("canvas");
+      canvas.width = region.width;
+      canvas.height = region.height;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(image, -region.x, -region.y);
+      const sample = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const pixels = sample.data;
+      for (let y = 0; y < canvas.height; y++) {
+        let first = canvas.width;
+        let last = -1;
+        if (banner) {
+          for (let x = 0; x < canvas.width; x++) {
+            const i = (y * canvas.width + x) * 4;
+            if (graphicOpacity(pixels[i], pixels[i + 1], pixels[i + 2]) >= .7) {
+              first = Math.min(first, x);
+              last = x;
+            }
+          }
+        }
+        for (let x = 0; x < canvas.width; x++) {
+          const i = (y * canvas.width + x) * 4;
+          if (banner) {
+            if (last - first < canvas.width * .25 || x < first || x > last) pixels[i + 3] = 0;
+          } else {
+            pixels[i + 3] *= graphicOpacity(pixels[i], pixels[i + 1], pixels[i + 2]);
+          }
+        }
+      }
+      ctx.putImageData(sample, 0, 0);
+      return canvas;
+    }
+
+    function findCardLayout(image, map) {
+      const row = whiteFrameRows(map);
+      if (!row || row.top < map.height * .1 || row.bottom > map.height * .9) return null;
+      const titleBox = artworkBox(map, 0, 0, map.width, row.top - 3);
+      if (!titleBox || titleBox.right - titleBox.left < map.width * .24) return null;
+      const labelTop = row.bottom + Math.ceil((map.height - row.bottom) * .12);
+      const labelBoxes = row.spans.map(([left, right]) => artworkBox(map, left, labelTop, right, map.height));
+      if (labelBoxes.some((box) => !box)) return null;
+      const title = sourceRectangle(image, map, titleBox);
+      const images = row.spans.map(([left, right]) => sourceRectangle(image, map, {
+        left: left + 3, top: row.top + 3, right: right - 3, bottom: row.bottom - 3,
+      }));
+      const rightSide = map.width - titleBox.right;
+      const leftSide = titleBox.left;
+      const useRight = rightSide >= leftSide;
+      const backdrop = sourceRectangle(image, map, {
+        left: useRight ? titleBox.right + 3 : 0,
+        right: useRight ? map.width : titleBox.left - 3,
+        top: 0, bottom: row.top - 3,
+      });
+      if (backdrop.width < image.naturalWidth * .16) return null;
+      return {
+        sourceWidth: image.naturalWidth, backdrop,
+        top: row.top / map.height, bottom: row.bottom / map.height,
+        slots: row.spans.map(([left, right]) => [left / map.width, right / map.width]),
+        content: {
+          left: Math.min(titleBox.left, row.spans[0][0]) / map.width,
+          right: Math.max(titleBox.right, row.spans.at(-1)[1]) / map.width,
+          top: titleBox.top / map.height,
+          bottom: Math.max(...labelBoxes.map((box) => box.bottom)) / map.height,
+        },
+        title, heading: graphicLayer(image, title, true), images,
+        labels: labelBoxes.map((box) => graphicLayer(image, sourceRectangle(image, map, box), false)),
+      };
+    }
+
+    function findSimpleForeground(map) {
+      const { width, height, data } = map;
+      const corners = [0, width - 1, width * (height - 1), width * height - 1]
+        .map((offset) => Array.from(data.subarray(offset * 4, offset * 4 + 4)));
+      const difference = (rgb, index) => rgb[3] < 32 && data[index + 3] < 32
+        ? false : Math.abs(rgb[0] - data[index]) > 14 || Math.abs(rgb[1] - data[index + 1]) > 14
+          || Math.abs(rgb[2] - data[index + 2]) > 14 || Math.abs(rgb[3] - data[index + 3]) > 14;
+      const background = corners.find((rgb) => corners.filter((other) =>
+        (rgb[3] < 32 && other[3] < 32) || rgb.every((value, i) => Math.abs(value - other[i]) <= 14)
+      ).length >= 3);
+      if (!background) return null;
+      let left = width, right = 0, top = height, bottom = 0;
+      let edge = 0;
+      let matching = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const isForeground = difference(background, (y * width + x) * 4);
+          if (x === 0 || y === 0 || x === width - 1 || y === height - 1) {
+            edge++;
+            if (!isForeground) matching++;
+          }
+          if (!isForeground) continue;
+          left = Math.min(left, x);
+          right = Math.max(right, x + 1);
+          top = Math.min(top, y);
+          bottom = Math.max(bottom, y + 1);
+        }
+      }
+      if (matching < edge * .88) return null;
+      if (right <= left || bottom <= top) return { background, area: null };
+      return {
+        background, area: {
+          left: Math.max(0, left - 2) / width, top: Math.max(0, top - 2) / height,
+          right: Math.min(width, right + 2) / width, bottom: Math.min(height, bottom + 2) / height,
+        },
+      };
+    }
+
+    function drawSourceCover(ctx, image, source, x, y, width, height, focus = .5) {
+      const scale = Math.max(width / source.width, height / source.height);
+      const takeWidth = width / scale;
+      const takeHeight = height / scale;
+      ctx.drawImage(image,
+        source.x + (source.width - takeWidth) * focus, source.y + (source.height - takeHeight) * .5,
+        takeWidth, takeHeight, x, y, width, height,
+      );
+    }
+
+    function drawFramedLayout(ctx, image, variant, layout) {
+      const { width, height } = variant;
+      const { backdrop, title, heading, slots, labels, images } = layout;
+      drawSourceCover(ctx, image, backdrop, 0, 0, width, height, .32);
+      const originalRowTop = height * layout.top;
+      const titleScale = Math.min(width * .83 / heading.width, originalRowTop * .59 / heading.height);
+      const headingY = (originalRowTop - heading.height * titleScale) * .52;
+      ctx.drawImage(heading, width * title.x / layout.sourceWidth, headingY,
+        heading.width * titleScale, heading.height * titleScale);
+      const border = Math.max(1, Math.min(width, height) * .006);
+      const cards = slots.map(([left, right], index) => {
+        const cellWidth = (right - left) * width;
+        const source = images[index];
+        const label = labels[index];
+        const scale = Math.min((cellWidth - border * 2) / source.width, (height * (layout.bottom - layout.top) - border * 2) / source.height);
+        const labelScale = Math.min(cellWidth * .93 / label.width, height * (1 - layout.bottom) * .56 / label.height);
+        return { source, label, labelScale, center: width * (left + right) / 2, width: source.width * scale, height: source.height * scale };
+      });
+      const rowHeight = Math.max(...cards.map((card) => card.height)) + 2 * border;
+      const labelsHeight = Math.max(...cards.map(({ label, labelScale }) => label.height * labelScale));
+      const headingBottom = headingY + heading.height * titleScale;
+      const spare = Math.max(0, height - headingBottom - rowHeight - labelsHeight);
+      const rowTop = Math.max(originalRowTop, headingBottom + spare * .35);
+      const labelsTop = Math.min(height - labelsHeight, rowTop + rowHeight + Math.min(height * .045, spare * .16));
+      for (const card of cards) {
+        if (card.width < 1 || card.height < 1) continue;
+        const x = card.center - card.width / 2;
+        const y = rowTop + (rowHeight - card.height) / 2;
+        ctx.save();
+        ctx.fillStyle = "#ffffff";
+        ctx.shadowColor = "#00000042";
+        ctx.shadowBlur = border * 2;
+        ctx.shadowOffsetY = border * 1.25;
+        ctx.fillRect(x - border, y - border, card.width + border * 2, card.height + border * 2);
+        ctx.restore();
+        const { source, label, labelScale } = card;
+        ctx.drawImage(image, source.x, source.y, source.width, source.height, x, y, card.width, card.height);
+        ctx.drawImage(label, card.center - label.width * labelScale / 2, labelsTop,
+          label.width * labelScale, label.height * labelScale);
+      }
+    }
+
+    function drawSafeCrop(ctx, image, item, variant, area) {
+      const { width, height } = variant;
+      const box = placement(item, variant, { fit: "cover" }, { x: .5, y: .5, zoom: 1 });
+      if (area && ((area.right - area.left) * box.width > width || (area.bottom - area.top) * box.height > height)) return false;
+      const x = area ? keepWithinFrame(.5, width, box.width, area.left, area.right) : .5;
+      const y = area ? keepWithinFrame(.5, height, box.height, area.top, area.bottom) : .5;
+      ctx.drawImage(image, (width - box.width) * x, (height - box.height) * y, box.width, box.height);
+      return true;
+    }
+
+    // Score edge strips on a bounded sample. Penalize high-contrast detail
+    // near a proposed cut as well as detail outside the retained rectangle.
+    function tryBannerCrop(ctx, image, item, variant, map) {
+      const ratio = item.width / item.height / (variant.width / variant.height);
+      const loss = 1 - Math.min(ratio, 1 / ratio);
+      const isBanner = /^premium-(desktop|mobile|pair)/.test(variant.id) ||
+        (variant.width === 1464 && variant.height === 600) ||
+        (variant.width === variant.height * 4 / 3 && [600,1200].includes(variant.width));
+      if (!isBanner || loss > .30) return "";
+      const horizontal = ratio > 1;
+      const { width, height, data } = map;
+      const length = horizontal ? width : height;
+      const trim = Math.round(length * loss);
+      const span = length - trim;
+      const energy = new Float64Array(length + 1);
+      const diff = (a, b) => Math.max(Math.abs(data[a] - data[b]), Math.abs(data[a+1] - data[b+1]),
+        Math.abs(data[a+2] - data[b+2]), Math.abs(data[a+3] - data[b+3]));
+      for (let y = 1; y < height; y++) {
+        for (let x = 1; x < width; x++) {
+          const k = (y * width + x) * 4;
+          const edge = Math.max(diff(k, k - 4), diff(k, k - 4 * width));
+          energy[(horizontal ? x : y) + 1] += Math.max(0, edge - 25) ** 2;
+        }
+      }
+      for (let i = 1; i <= length; i++) energy[i] += energy[i-1];
+      const total = energy[length] || 1;
+      let best = Infinity, offset = .5, removed = 0;
+      const gap = Math.max(1, Math.round(length * .012));
+      for (let start = 0; start <= trim; start++) {
+        const end = start + span;
+        const discarded = (energy[start] + energy[length] - energy[end]) / total;
+        const cuts = (start ? energy[Math.min(length, start + gap)] - energy[start] : 0) +
+          (end < length ? energy[end] - energy[Math.max(0, end - gap)] : 0);
+        const position = trim ? start / trim : .5;
+        const cost = discarded + cuts / total * .7 + .025 * (position - .5) ** 2;
+        if (cost < best) { best = cost; offset = position; removed = discarded; }
+      }
+      if (loss > .06 && removed > .035) return "";
+      const box = placement(item, variant, { fit: "cover" }, { x: offset, y: offset, zoom: 1 });
+      ctx.drawImage(image, box.x, box.y, box.width, box.height);
+      return "已等比铺满，" + (horizontal ? "左右" : "上下") + "共裁去约 " +
+        (loss * 100).toFixed(1) + "%。请核对边缘文字，可切换「裁剪铺满」微调。";
+    }
+
+    function drawAutomaticLayout(ctx, image, item, variant) {
+      const { width, height } = variant;
+      const fit = Math.min(width / item.width, height / item.height);
+      if (Math.max(width - item.width * fit, height - item.height * fit) < .51) {
+        ctx.drawImage(image, (width - item.width * fit) / 2, (height - item.height * fit) / 2,
+          item.width * fit, item.height * fit);
+        return "按原比例转换，保留整张图。";
+      }
+      let detected = detectedLayouts.get(image);
+      if (!detected) {
+        const map = pixelMap(image);
+        const cards = findCardLayout(image, map);
+        detected = { map, cards, simple: cards ? null : findSimpleForeground(map) };
+        detectedLayouts.set(image, detected);
+      }
+      if (detected.cards) {
+        if (drawSafeCrop(ctx, image, item, variant, detected.cards.content)) return "已调整取景并保留标题、配图和标签。";
+        drawFramedLayout(ctx, image, variant, detected.cards);
+        return "已重排标题、" + detected.cards.images.length + " 张配图和对应标签。";
+      }
+      if (!detected.simple) {
+        const message = tryBannerCrop(ctx, image, item, variant, detected.map);
+        if (message) return message;
+        throw new Error("边缘内容可能被裁掉，已跳过。请选择「裁剪铺满」调整取景，或使用等比补边。");
+      }
+      const { background, area } = detected.simple;
+      if (background[3] >= 32 && drawSafeCrop(ctx, image, item, variant, area)) {
+        return "已调整取景并保留可识别内容。";
+      }
+      if (background[3] >= 32) {
+        ctx.fillStyle = "rgb(" + background.slice(0, 3).join(",") + ")";
+        ctx.fillRect(0, 0, width, height);
+      }
+      if (area) {
+        const source = {
+          x: area.left * item.width, y: area.top * item.height,
+          width: (area.right - area.left) * item.width,
+          height: (area.bottom - area.top) * item.height,
+        };
+        const scale = .94 * Math.min(width / source.width, height / source.height);
+        ctx.drawImage(image, source.x, source.y, source.width, source.height,
+          (width - source.width * scale) / 2, (height - source.height * scale) / 2,
+          source.width * scale, source.height * scale);
+      }
+      return "已按目标尺寸重新放置主体。";
+    }
+
+    function paintCanvas(canvas, image, item, variant, settings, frame) {
+      const context = canvas.getContext("2d");
+      if (!context) throw new Error("无法创建图像画布");
+      const box = placement(item, variant, settings, frame);
+      context.setTransform(canvas.width / variant.width, 0, 0, canvas.height / variant.height, 0, 0);
+      context.clearRect(0, 0, variant.width, variant.height);
+      if (settings.background !== "transparent") {
+        context.fillStyle = settings.background === "color" ? settings.color : "#ffffff";
+        context.fillRect(0, 0, variant.width, variant.height);
+      }
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = "high";
+      if (variant.slice) {
+        if (item.height < 2) throw new Error("原图高度不足，无法上下切割。");
+        context.drawImage(image, 0, variant.slice.y, item.width, variant.slice.height, box.x, box.y, box.width, box.height);
+        return;
+      }
+      if (variant.keepLayout) {
+        context.drawImage(image, 0, 0, variant.width, variant.height);
+        return "已匹配" + variant.label + "，保持原版式。";
+      }
+      if (variant.fixed && settings.fit === "smart") return drawAutomaticLayout(context, image, item, variant);
+      context.drawImage(image, box.x, box.y, box.width, box.height);
+    }
+
+    async function drawPreview(context, original) {
+      const revision = ++preview.revision;
+      const { item } = context;
+      if (preview.source?.url !== item.url) {
+        preview.source = { url: item.url, image: loadImage(item.url) };
+      }
+      try {
+        const image = await preview.source.image;
+        if (revision !== preview.revision) return;
+        const variant = original ? { width: item.width, height: item.height, fixed: false } : context.variant;
+        const settings = original ? { ...context.settings, background: "transparent" } : context.settings;
+        const frame = original ? { x: .5, y: .5, zoom: 1 } : frameFor(item, variant, settings);
+        const maxWidth = Math.min(1200, Math.max(1, $("stage").clientWidth - 34) * 1.5);
+        const scale = Math.min(1, maxWidth / variant.width, 650 / variant.height);
+        const canvas = $("preview-canvas");
+        canvas.width = Math.max(1, Math.round(variant.width * scale));
+        canvas.height = Math.max(1, Math.round(variant.height * scale));
+        const message = paintCanvas(canvas, image, item, variant, settings, frame);
+        if (message) $("preview-hint").textContent = message;
+      } catch (error) {
+        if (revision === preview.revision) {
+          const source = $("output-image");
+          source.src = item.url;
+          source.hidden = false;
+          source.alt = "原图参考";
+          $("preview-canvas").hidden = true;
+          $("preview-hint").textContent = "原图参考 · " + error.message;
+          $("preview-export").disabled = true;
+          $("preview-dimensions").textContent = "原图 " + dimensions(item.width, item.height) + " · 目标 " + dimensions(context.variant.width, context.variant.height);
+          $("preview-hint").classList.add("conflict");
+        }
+      }
+    }
+
+    function updateFrame(context, frame, redrawControls = false) {
+      const { item, variant, settings } = context;
+      item.frames.set(frameKey(variant, settings), frame);
+      item.outputs.delete(variant.id);
+      setStatus("preview-result", "");
+      setStatus("export-status", "");
+      if (redrawControls) {
+        render();
+      } else {
+        $("preview-hint").textContent = compositionHint(context);
+        drawPreview(context, false);
+      }
+    }
+
+    function moveFrame(context, initial, dx, dy) {
+      const { item, variant, settings } = context;
+      const box = placement(item, variant, settings, initial);
+      const xTravel = variant.width - box.width;
+      const yTravel = variant.height - box.height;
+      const next = {
+        ...initial,
+        x: Math.abs(xTravel) > .01 ? inputRange(initial.x + dx / xTravel, 0, 1) : initial.x,
+        y: Math.abs(yTravel) > .01 ? inputRange(initial.y + dy / yTravel, 0, 1) : initial.y,
+      };
+      const current = frameFor(item, variant, settings);
+      if (next.x !== current.x || next.y !== current.y) updateFrame(context, next);
+    }
+
+    function wireComposition() {
+      const canvas = $("preview-canvas");
+      canvas.addEventListener("pointerdown", (event) => {
+        const context = currentPreview();
+        if (state.busy || state.loading || state.view !== "layout" || !context?.variant.fixed
+          || context.variant.keepLayout || context.settings.fit === "smart" || event.button !== 0) return;
+        const { item, variant, settings } = context;
+        const bounds = canvas.getBoundingClientRect();
+        preview.drag = {
+          context, frame: frameFor(item, variant, settings), bounds,
+          x: event.clientX, y: event.clientY, pointer: event.pointerId,
+        };
+        canvas.setPointerCapture(event.pointerId);
+        canvas.classList.add("dragging");
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        const drag = preview.drag;
+        if (!drag || event.pointerId !== drag.pointer) return;
+        const { width, height } = drag.context.variant;
+        const dx = (event.clientX - drag.x) * width / drag.bounds.width;
+        const dy = (event.clientY - drag.y) * height / drag.bounds.height;
+        moveFrame(drag.context, drag.frame, dx, dy);
+      });
+      for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+        canvas.addEventListener(name, (event) => {
+          const drag = preview.drag;
+          if (!drag || drag.pointer !== event.pointerId) return;
+          preview.drag = null;
+          canvas.classList.remove("dragging");
+          render();
+        });
+      }
+      canvas.addEventListener("keydown", (event) => {
+        const context = currentPreview();
+        const directions = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+        const direction = directions[event.key];
+        if (!direction || state.view !== "layout" || state.busy || state.loading || !context?.variant.fixed
+          || context.variant.keepLayout || context.settings.fit === "smart") return;
+        event.preventDefault();
+        const { item, variant, settings } = context;
+        const step = event.shiftKey ? .075 : .02;
+        moveFrame(context, frameFor(item, variant, settings), direction[0] * variant.width * step, direction[1] * variant.height * step);
+        render();
+      });
+      $("zoom").addEventListener("input", () => {
+        const context = currentPreview();
+        if (!context) return;
+        const { item, variant, settings } = context;
+        updateFrame(context, { ...frameFor(item, variant, settings), zoom: $("zoom").valueAsNumber / 100 });
+      });
+      $("zoom").addEventListener("change", render);
+      $("reset-crop").addEventListener("click", () => {
+        const context = currentPreview();
+        if (!context) return;
+        const { item, variant, settings } = context;
+        item.frames.delete(frameKey(variant, settings));
+        item.outputs.delete(variant.id);
+        setStatus("export-status", "");
+        render();
+      });
+    }
+
+    function imageName(file) {
+      return file.name || "剪贴板图片 " + (state.sequence + 1);
+    }
+
+    const imageFile = (file) => /^(image\/(png|jpeg|webp|avif|bmp|x-ms-bmp))$/i.test(file.type || "")
+      || /\.(png|jpe?g|webp|avif|bmp)$/i.test(file.name);
+
+    async function addImages(files, relativePaths = new Map(), skipped = []) {
+      if (!files.length || state.busy || state.loading || state.choosingFolder) return;
+      state.loading = true;
+      setStatus("file-notice", "正在读取 " + files.length + " 张图片…");
+      setStatus("export-status", "");
+      render();
+      const originalCount = state.files.length;
+      const previousRoot = singleRoot();
+      const rejected = [...skipped];
+      for (const file of files) {
+        const name = imageName(file);
+        if (!imageFile(file)) {
+          rejected.push(name);
+          continue;
+        }
+        const url = URL.createObjectURL(file);
+        try {
+          const image = await loadImage(url);
+          if (!image.naturalWidth || !image.naturalHeight) throw new Error("无效图片尺寸");
+          const parts = (relativePaths.get(file) || file.webkitRelativePath || "").split("/");
+          const group = parts.length > 2 && validGroup(parts[1]) ? parts[1].normalize("NFC") : "";
+          const item = {
+            group, sourceRoot: parts.length === 2 ? parts[0] : "", id: ++state.sequence, name, url, width: image.naturalWidth, height: image.naturalHeight,
+            bytes: file.size, settings: null, frames: new Map(), outputs: new Map(), variant: null,
+            variantFits: new Map(),
+          };
+          state.files.push(item);
+          if (!state.selected) state.selected = item.id;
+        } catch {
+          URL.revokeObjectURL(url);
+          rejected.push(name);
+        }
+      }
+      state.loading = false;
+      if (originalCount < state.files.length) {
+        if (!originalCount) state.naming = state.files.some((item) => item.group) ? "groups" : "batch";
+        else if (state.naming === "batch" && state.files.slice(originalCount).some((item) => item.group)) state.naming = "groups";
+        if (previousRoot && previousRoot !== singleRoot()) $("batch-suffix").value = "";
+      }
+      setStatus("file-notice", rejected.length
+        ? "已导入 " + (state.files.length - originalCount) + " 张，跳过 " + rejected.length +
+          " 个无法读取的项目（" + rejected.slice(0, 3).join("、") + "）。" : "", true);
+      renderFileList();
+      render();
+    }
+
+    function removeFile(id) {
+      const index = state.files.findIndex((item) => item.id === id);
+      if (index < 0 || state.busy || state.loading || state.choosingFolder) return;
+      const [removed] = state.files.splice(index, 1);
+      state.checked.delete(id);
+      if (!state.files.length) {
+        $("group-name").value = $("batch-suffix").value = "";
+        state.groupDirectories.clear();
+        state.undoGroups = null;
+      }
+      URL.revokeObjectURL(removed.url);
+      if (id === state.selected) {
+        state.selected = (state.files[index] ?? state.files[index - 1])?.id ?? null;
+        state.view = "layout";
+        preview.source = null;
+      }
+      if (!state.selected) state.scope = "batch";
+      setStatus("export-status", "");
+      renderFileList();
+      render();
+    }
+
+    function clearFiles() {
+      if (state.busy || state.loading || state.choosingFolder) return;
+      for (const item of state.files) URL.revokeObjectURL(item.url);
+      state.files = [];
+      $("report").hidden = true;
+      $("report-lines").textContent = "";
+      state.checked.clear();
+      state.retry.clear();
+      state.groupDirectories.clear();
+      $("group-destinations").open = false;
+      state.anchor = state.undoGroups = null;
+      $("group-name").value = $("batch-suffix").value = "";
+      state.selected = null;
+      state.scope = "batch";
+      state.view = "layout";
+      setStatus("file-notice", "");
+      setStatus("export-status", "");
+      renderFileList();
+      render();
+    }
+
+    function encodeBlob(canvas, format, quality) {
+      return new Promise((resolve, reject) => {
+        const { mime, label } = formats[format];
+        canvas.toBlob((blob) => {
+          if (!blob?.size) reject(new Error("浏览器无法编码该尺寸"));
+          else if (blob.type !== mime) reject(new Error("当前浏览器不支持 " + label + " 导出"));
+          else resolve(blob);
+        }, mime, quality);
+      });
+    }
+
+    async function compressCanvas(canvas, settings, limit) {
+      const format = settings.format;
+      if (format === "png" || !limit) return encodeBlob(canvas, format, settings.quality / 100);
+      let high = settings.compression === "quality" ? settings.quality / 100 : .96;
+      let low = .25;
+      let best = await encodeBlob(canvas, format, high);
+      if (best.size <= limit) return best;
+      best = await encodeBlob(canvas, format, low);
+      if (best.size > limit) return best;
+      for (let step = 0; step < 7; step++) {
+        const quality = (low + high) / 2;
+        const candidate = await encodeBlob(canvas, format, quality);
+        if (candidate.size > limit) {
+          high = quality;
+        } else {
+          low = quality;
+          best = candidate;
+        }
+      }
+      return best;
+    }
+
+    function byteLimit(settings) {
+      const preset = state.presets.get(settings.preset);
+      const userLimit = settings.compression === "limit" ? settings.limit * 1000 : 0;
+      return preset.kind === "aplus" ? Math.min(userLimit || Infinity, amazonLimit - 1) : userLimit;
+    }
+
+    async function encodeVariant(item, variant, settings, image) {
+      const previous = resultFor(item, variant, settings);
+      if (previous?.blob) return previous;
+      const limit = byteLimit(settings);
+      const frame = frameFor(item, variant, settings);
+      const canvas = document.createElement("canvas");
+      let width = variant.width;
+      let height = variant.height;
+      let pixelScale = 1;
+      let best = null;
+      try {
+        for (let attempt = 0; attempt < 10; attempt++) {
+          if (width * height > maxPixels || Math.max(width, height) > 16384) {
+            throw new Error("输出尺寸过大，请先设定最长边");
+          }
+          canvas.width = width;
+          canvas.height = height;
+          paintCanvas(canvas, image, item, { ...variant, width, height }, settings, frame);
+          const blob = await compressCanvas(canvas, settings, limit);
+          const result = {
+            blob, bytes: blob.size, width, height, limit,
+            overLimit: Boolean(limit && blob.size > limit),
+            signature: outputSignature(item, variant, settings),
+          };
+          if (!result.overLimit) return result;
+          if (!best || result.bytes < best.bytes) best = result;
+          if (!settings.shrink || variant.fixed || (width === 1 && height === 1)) break;
+          pixelScale *= inputRange(Math.sqrt(limit / blob.size) * .88, .25, .8);
+          width = Math.max(1, Math.floor(variant.width * pixelScale));
+          height = Math.max(1, Math.floor(variant.height * pixelScale));
+        }
+        return best;
+      } finally {
+        canvas.width = canvas.height = 0;
+      }
+    }
+
+    async function previewExport() {
+      const context = currentPreview();
+      if (!context || state.busy || state.loading || state.choosingFolder) return;
+      if (context.result?.blob) {
+        state.view = "output";
+        render();
+        return;
+      }
+      const { item, variant, settings } = context;
+      state.busy = true;
+      setStatus("export-status", "正在生成压缩预览…");
+      render();
+      try {
+        const image = await loadImage(item.url);
+        const result = await encodeVariant(item, variant, settings, image);
+        item.outputs.set(variant.id, result);
+        if (state.selected === item.id && currentPreview()?.variant.id === variant.id) state.view = "output";
+        setStatus("export-status", "");
+      } catch (error) {
+        setStatus("export-status", "预览失败：" + error.message, true);
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
+
+    function safeName(value, fallback) {
+      const clean = value.replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-").replace(/^[. ]+|[. ]+$/g, "");
+      const safe = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(clean) ? "_" + clean : clean;
+      return safe.slice(0, 100) || fallback;
+    }
+
+    const nameKey = (value) => value.normalize("NFC").toLowerCase();
+    const validGroup = (value) => value.length > 0 && value.length <= 60 && safeName(value, "") === value;
+    function groupedFolders() {
+      return state.naming === "groups" && $("group-folders").checked && state.files.some((item) => item.group);
+    }
+
+    function requiresSharedDirectory(tasks) {
+      const ready = tasks.filter((task) => !task.pending);
+      return ready.some((task) => !task.destination) && (ready.length > 1 || ready.some((task) => task.folder));
+    }
+
+    const usesEnglishNames = () => $("filename-language").value === "english";
+    const englishColors = new Map([
+      ["红", "Red"], ["红色", "Red"], ["蓝", "Blue"], ["蓝色", "Blue"],
+      ["黑", "Black"], ["黑色", "Black"], ["灰", "Gray"], ["灰色", "Gray"],
+      ["白", "White"], ["白色", "White"], ["绿", "Green"], ["绿色", "Green"],
+      ["黄", "Yellow"], ["黄色", "Yellow"], ["银色", "Silver"],
+    ]);
+
+    function englishFilePart(value, fallback = "") {
+      const clean = value.normalize("NFKD").replace(/\p{M}/gu, "")
+        .replace(/[^\x20-\x7e]+/g, "-").replace(/^[-_ ]+|[-_ ]+$/g, "");
+      return /[a-z0-9]/i.test(clean) ? safeName(clean, fallback) : fallback;
+    }
+
+    function englishFileTag(value) {
+      return englishColors.get(value) ?? englishFilePart(value);
+    }
+
+    function buildPlan(items) {
+      const batch = state.naming === "batch";
+      const suffix = batch ? batchSuffix() : "";
+      const split = !batch && $("group-folders").checked && (items.some((item) => item.group) || groupedFolders());
+      const english = usesEnglishNames();
+      const prefix = english ? englishFilePart(state.prefix) : safeName(state.prefix.trim(), "");
+      const used = new Set();
+      const tasks = [];
+      const labels = new Map();
+      for (const item of items) {
+        const shared = effectiveSettings(item);
+        const folderKey = nameKey(item.group);
+        if (!labels.has(folderKey)) labels.set(folderKey, item.group);
+        const folder = split ? labels.get(folderKey) : "";
+        const destination = folder && state.delivery === "images" ? state.groupDirectories.get(folderKey) : undefined;
+        const stem = item.name.replace(/\.[^.]+$/, "");
+        const base = english ? englishFilePart(stem, "Image-" + String(item.id).padStart(3, "0")) : safeName(stem, "图片");
+        const rawTag = batch ? suffix : item.group;
+        const value = english ? englishFileTag(rawTag) : rawTag;
+        const append = value && (batch || $("append-group").checked) &&
+          !["-", "_", "—"].some((sep) => nameKey(base).endsWith(sep + nameKey(value)));
+        const tag = append ? $("separator").value + value : "";
+        for (const variant of variantsFor(item, shared)) {
+          const settings = settingsForVariant(item, variant, shared);
+          const suffix = english ? variant.englishSuffix : variant.suffix;
+          const spec = suffix ? "_" + suffix : "";
+          const tail = $("tag-position").value === "end" ? spec + tag : tag + spec;
+          const head = (prefix ? prefix + "_" : "") + base;
+          const stem = head.slice(0, 220 - tail.length) + tail;
+          const ext = "." + formats[settings.format].extension;
+          const parent = folder ? folder + "/" : "";
+          let name = stem + ext;
+          for (let n = 2; used.has(nameKey(parent + name)); n++) name = stem + "_" + n + ext;
+          used.add(nameKey(parent + name));
+          const path = destination ? folder + " → 「" + destination.name + "」/" + name : parent + name;
+          tasks.push({ key: item.id + "/" + variant.id, item, settings, variant, folder, destination, name, path, pending: split && !folder });
+        }
+      }
+      return tasks;
+    }
+
+    async function folderResolver(root) {
+      const lookup = new Map();
+      for await (const [name, handle] of root.entries()) {
+        const key = nameKey(name);
+        lookup.set(key, lookup.has(key) ? null : handle);
+      }
+      return async (name) => {
+        if (!validGroup(name)) throw new Error("分组名无效");
+        const key = nameKey(name);
+        if (!lookup.has(key)) {
+          if (!$("create-folders").checked) throw new Error("缺少子文件夹，可勾选自动创建");
+          lookup.set(key, await root.getDirectoryHandle(name, { create: true }));
+        }
+        const handle = lookup.get(key);
+        if (!handle || handle.kind !== "directory") throw new Error("目录名冲突，请检查同名文件或大小写");
+        return handle;
+      };
+    }
+
+    function download(blob, name) {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.download = name;
+      link.href = url;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    async function chooseSaveFolder(forExport = false, group = "") {
+      if (state.busy || state.loading || state.choosingFolder || typeof window.showDirectoryPicker !== "function") return;
+      state.choosingFolder = true;
+      renderControls();
+      try {
+        const key = nameKey(group);
+        const directory = await window.showDirectoryPicker({
+          id: group ? "image-workbench-group" : "image-workbench-output",
+          mode: "readwrite",
+          startIn: (group ? state.groupDirectories.get(key) : undefined) ?? state.directory ?? "downloads",
+        });
+        if (group) state.groupDirectories.set(key, directory);
+        else state.directory = directory;
+        setStatus("export-status", "");
+        return directory;
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setStatus("export-status", "无法打开文件夹选择器，请检查浏览器权限。", true);
+        } else if (forExport) {
+          setStatus("export-status", "已取消批量保存。再次点击下载可重新选择文件夹。");
+        }
+      } finally {
+        state.choosingFolder = false;
+        renderControls();
+      }
+    }
+
+    async function saveToDirectory(directory, { name, blob }) {
+      const extensionAt = name.lastIndexOf(".");
+      const extension = name.slice(extensionAt);
+      const stem = name.slice(0, extensionAt);
+      let candidate = name;
+      for (let suffix = 2; ; suffix++) {
+        try {
+          await directory.getFileHandle(candidate);
+        } catch (error) {
+          if (error.name === "NotFoundError") break;
+          if (error.name !== "TypeMismatchError") throw error;
+        }
+        candidate = stem + "_" + suffix + extension;
+      }
+      const handle = await directory.getFileHandle(candidate, { create: true });
+      let writer;
+      try {
+        writer = await handle.createWritable();
+        await writer.write(blob);
+        await writer.close();
+        return candidate;
+      } catch (error) {
+        if (writer) await writer.abort().catch(() => {});
+        // The newly created, empty file is the only candidate for cleanup.
+        try {
+          if ((await handle.getFile()).size === 0) await directory.removeEntry(candidate);
+        } catch { /* Some permission errors also prevent cleanup. */ }
+        throw error;
+      }
+    }
+
+    const crcTable = Uint32Array.from({ length: 256 }, (_, entry) => {
+      let value = entry;
+      for (let bit = 0; bit < 8; bit++) {
+        value = (value & 1) ? (0xedb88320 ^ (value >>> 1)) : (value >>> 1);
+      }
+      return value;
+    });
+
+    function crc32(bytes) {
+      let crc = 0xffffffff;
+      for (const byte of bytes) crc = crcTable[(crc ^ byte) & 255] ^ (crc >>> 8);
+      return (crc ^ 0xffffffff) >>> 0;
+    }
+
+    async function makeZip(entries) {
+      const encoder = new TextEncoder();
+      const files = [];
+      const directory = [];
+      let offset = 0;
+      let directorySize = 0;
+      const date = new Date();
+      const dosDate = ((Math.max(1980, date.getFullYear()) - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+      const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+      if (entries.length > 65535) throw new Error("一次打包最多 65535 张输出图");
+      for (const { blob, name } of entries) {
+        const filename = encoder.encode(name);
+        // ZIP's store method avoids recompressing already encoded image data.
+        const local = new DataView(new ArrayBuffer(30));
+        const central = new DataView(new ArrayBuffer(46));
+        const crc = crc32(new Uint8Array(await blob.arrayBuffer()));
+        local.setUint32(0, 0x04034b50, true);
+        local.setUint16(4, 20, true);
+        local.setUint16(6, 0x800, true);
+        local.setUint16(10, dosTime, true);
+        local.setUint16(12, dosDate, true);
+        local.setUint32(14, crc, true);
+        local.setUint32(18, blob.size, true);
+        local.setUint32(22, blob.size, true);
+        local.setUint16(26, filename.length, true);
+        central.setUint32(0, 0x02014b50, true);
+        central.setUint16(4, 20, true);
+        new Uint8Array(central.buffer, 6, 26).set(new Uint8Array(local.buffer, 4, 26));
+        central.setUint32(42, offset, true);
+        files.push(local.buffer, filename, blob);
+        directory.push(central.buffer, filename);
+        offset += 30 + filename.length + blob.size;
+        directorySize += 46 + filename.length;
+        if (offset + directorySize + 22 >= 0xffffffff) throw new Error("压缩包过大，请分批下载");
+      }
+      const end = new DataView(new ArrayBuffer(22));
+      end.setUint32(0, 0x06054b50, true);
+      end.setUint16(8, entries.length, true);
+      end.setUint16(10, entries.length, true);
+      end.setUint32(12, directorySize, true);
+      end.setUint32(16, offset, true);
+      return new Blob([...files, ...directory, end.buffer], { type: "application/zip" });
+    }
+
+    async function exportImages(items, retry = false) {
+      if (!items.length || state.busy || state.loading || state.choosingFolder) return;
+      if (groupDraft() && items.some((item) => state.checked.has(item.id))) {
+        setStatus("file-notice", "分组名还未应用。请点「应用到勾选」或清空输入框，再下载。", true);
+        $("group-name").focus();
+        return;
+      }
+      const tasks = buildPlan(items).filter((task) => !retry || state.retry.has(task.key));
+      const pending = tasks.filter((task) => task.pending).length;
+      const total = tasks.length - pending;
+      if (!total) {
+        setStatus("export-status", "请先设置分组，或关闭按分组保存。", true);
+        return;
+      }
+      const zip = state.delivery === "zip";
+      let directory = state.directory;
+      if (!zip && requiresSharedDirectory(tasks) && !directory) {
+        if (typeof window.showDirectoryPicker !== "function") {
+          setStatus("export-status", "分目录或批量保存需要文件夹权限。请在 Edge 或 Chrome 打开，或选 ZIP 保留目录。", true);
+          return;
+        }
+        directory = await chooseSaveFolder(true);
+        if (!directory) return;
+      }
+      state.busy = true;
+      const entries = [];
+      state.retry = new Set(tasks.map((task) => task.key));
+      const failures = [];
+      const saved = [];
+      let processed = 0, overLimit = 0;
+      let previous, image, resolveShared;
+      render();
+      try {
+        for (const { key, item, settings, variant, folder, destination, name, path, pending } of tasks) {
+          if (pending) continue;
+          if (previous !== item) { previous = item; image = null; }
+          setStatus("export-status", "正在处理 " + (++processed) + " / " + total + "…");
+          try {
+            if (!resultFor(item, variant, settings)?.blob && !image) image = await loadImage(item.url);
+            const result = await encodeVariant(item, variant, settings, image);
+            item.outputs.set(variant.id, { ...result, blob: item === activeFile() ? result.blob : null });
+            if (zip) entries.push({ key, name: path, blob: result.blob });
+            else if (destination) {
+              const actual = await saveToDirectory(destination, { name, blob: result.blob });
+              saved.push(folder + " → 「" + destination.name + "」/" + actual);
+            } else if (directory) {
+              let target = directory;
+              if (folder) {
+                const resolve = await (resolveShared ??= folderResolver(directory));
+                target = await resolve(folder);
+              }
+              const actual = await saveToDirectory(target, { name, blob: result.blob });
+              saved.push((folder ? target.name + "/" : "") + actual);
+            } else {
+              download(result.blob, name);
+              saved.push(name);
+            }
+            if (!zip) state.retry.delete(key);
+            if (result.overLimit) overLimit++;
+          } catch (error) {
+            failures.push(path + " · " + error.message);
+          }
+        }
+        if (zip && entries.length) {
+          setStatus("export-status", "正在打包 " + entries.length + " 张图片…");
+          const blob = await makeZip(entries);
+          const name = usesEnglishNames() ? englishFilePart(state.prefix, "images") + "-export.zip" :
+            safeName(state.prefix.trim(), "图片") + "-导出.zip";
+          if (directory) saved.push(await saveToDirectory(directory, { name, blob }));
+          else { download(blob, name); saved.push(name); }
+          for (const entry of entries) state.retry.delete(entry.key);
+        }
+        const details = [];
+        if (overLimit) details.push(overLimit + " 张超出设定体积");
+        if (pending) details.push(pending + " 张待分组，未导出");
+        if (failures.length) details.push(failures.length + " 张失败，" + failures[0]);
+        const usesGroupLocations = tasks.some((task) => task.destination);
+        let message = "未能导出图片";
+        if (saved.length) {
+          if (usesGroupLocations) message = "已保存 " + saved.length + " 个文件 · 路径见导出记录";
+          else if (directory) message = "已保存 " + saved.length + " 个文件到「" + directory.name + "」";
+          else message = "已交给浏览器下载";
+        }
+        message +=
+          (zip ? " · 包内 " + entries.length + " 张" : "");
+        setStatus("export-status", [message, ...details].join(" · "), details.length > 0);
+        $("report").hidden = false;
+        $("report-lines").textContent = [...saved, ...failures.map((error) => "失败 · " + error)].join("\n");
+      } catch (error) {
+        setStatus("export-status", "导出失败：" + error.message, true);
+      } finally {
+        state.busy = false;
+        render();
+      }
+    }
+
+    function listenToButtons(parent, key, handler) {
+      $(parent).addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (button && !button.disabled && button.dataset[key] !== undefined) handler(button.dataset[key]);
+      });
+    }
+
+    function saveSize() {
+      const { width, height } = panelSettings();
+      if (!state.favorites.some((size) => size.width === width && size.height === height)) {
+        state.favorites.unshift({ width, height });
+        state.favorites = state.favorites.slice(0, 30);
+      }
+      let message = "已收藏 " + dimensions(width, height) + " px。";
+      try {
+        localStorage.setItem(presetStorage, JSON.stringify(state.favorites));
+      } catch {
+        message = "已添加到本次使用的收藏尺寸。";
+      }
+      populatePresets();
+      updateSettings({ preset: "saved-" + width + "-" + height });
+      setStatus("export-status", message);
+    }
+
+    function wireControls() {
+      listenToButtons("scope", "scope", (scope) => {
+        state.scope = scope;
+        renderControls();
+      });
+      listenToButtons("format", "format", (format) => {
+        const settings = panelSettings();
+        const kind = state.presets.get(settings.preset).kind;
+        const background = format === "jpeg" && settings.background === "transparent"
+          ? "white"
+          : kind === "general" && settings.format === "jpeg" && settings.background === "white"
+            ? "transparent"
+            : settings.background;
+        updateSettings({ format, background });
+      });
+      listenToButtons("fit-mode", "fit", (fit) => updateSettings({ fit }));
+      $("variant-fit").addEventListener("change", (event) => {
+        const { item, variant } = currentPreview();
+        const fit = event.target.value;
+        if (fit) item.variantFits.set(variant.id, fit);
+        else item.variantFits.delete(variant.id);
+        item.outputs.delete(variant.id);
+        state.view = "layout";
+        setStatus("export-status", "");
+        render();
+      });
+      listenToButtons("compression", "compression", (compression) => updateSettings({ compression }));
+      listenToButtons("preview-tabs", "view", (view) => {
+        state.view = view;
+        renderPreview();
+      });
+      $("inspect").addEventListener("click", () => {
+        preview.inspect = !preview.inspect;
+        renderPreview();
+      });
+      $("reset-item").addEventListener("click", () => {
+        const item = activeFile();
+        if (!item) return;
+        item.settings = null;
+        item.variantFits.clear();
+        item.outputs.clear();
+        state.view = "layout";
+        setStatus("export-status", "");
+        render();
+      });
+      $("preset").addEventListener("change", (event) => {
+        updateSettings(applyPreset(panelSettings(), event.target.value));
+      });
+      for (const key of ["width", "height", "edge", "limit"]) {
+        $(key).addEventListener("change", (event) => {
+          const input = event.currentTarget;
+          const value = input.valueAsNumber;
+          const settings = panelSettings();
+          if (!Number.isInteger(value) || !input.validity.valid) {
+            input.value = settings[key];
+            setStatus("export-status", "请输入 " + input.min + " 到 " + input.max + " 之间的整数。", true);
+            return;
+          }
+          const other = key === "width" ? settings.height : settings.width;
+          if ((key === "width" || key === "height") && value * other > maxPixels) {
+            input.value = settings[key];
+            setStatus("export-status", "自定义尺寸最多支持 6400 万像素。", true);
+            return;
+          }
+          updateSettings({ [key]: value });
+        });
+      }
+      $("background").addEventListener("change", (event) => updateSettings({ background: event.target.value }));
+      $("color").addEventListener("change", (event) => updateSettings({ color: event.target.value }));
+      $("quality").addEventListener("input", () => { $("quality-value").value = $("quality").value; });
+      $("quality").addEventListener("change", () => updateSettings({ quality: $("quality").valueAsNumber }));
+      $("shrink").addEventListener("change", () => updateSettings({ shrink: $("shrink").checked }));
+      $("prefix").addEventListener("input", () => { state.prefix = $("prefix").value; renderControls(); });
+      $("both-variants").addEventListener("change", () => updateSettings({ bothVariants: $("both-variants").checked }));
+      listenToButtons("delivery", "delivery", (delivery) => {
+        state.delivery = delivery;
+        renderControls();
+      });
+      $("choose-folder").addEventListener("click", () => chooseSaveFolder());
+      $("reset-folder").addEventListener("click", () => {
+        state.directory = null;
+        setStatus("export-status", "");
+        renderControls();
+      });
+      $("save-size").addEventListener("click", saveSize);
+      $("preview-export").addEventListener("click", previewExport);
+      $("export-one").addEventListener("click", () => {
+        const item = activeFile();
+        if (item) exportImages([item]);
+      });
+      $("retry").onclick = () => exportImages(state.files, true);
+      $("export-all").addEventListener("click", () => exportImages(state.files));
+    }
+
+    const byPath = new Intl.Collator("zh-CN", { numeric: true, sensitivity: "base" });
+    function readFolderInput(input) {
+      const files = Array.from(input.files).filter(imageFile);
+      input.value = "";
+      if (files.length) {
+        files.sort((a, b) => byPath.compare(a.webkitRelativePath, b.webkitRelativePath));
+        return addImages(files);
+      }
+      setStatus("file-notice", "文件夹中没有支持的图片。", true);
+    }
+
+    function dropItems(transfer) {
+      return Array.from(transfer.items || []).filter((item) => !item.kind || item.kind === "file").map((item) => {
+        let entry;
+        try { entry = item.webkitGetAsEntry?.(); } catch { /* Try the handle API below. */ }
+        return { item, entry };
+      });
+    }
+
+    async function importDrop(transfer, roots = dropItems(transfer)) {
+      if (state.loading || state.busy || state.choosingFolder) return;
+      const files = Array.from(transfer.files || []);
+      if (!roots.length || roots.every(({ entry }, i) =>
+        entry ? entry.isFile : files[i] && imageFile(files[i]))) return addImages(files);
+
+      // Start every handle request within the drop event, before the first await.
+      // Older file:// contexts may reject directory readers with EncodingError.
+      const handles = roots.map(({ item }) => {
+        try {
+          const promise = item.getAsFileSystemHandle?.();
+          if (!promise) return null;
+          return new Promise((resolve) => {
+            const timer = setTimeout(() => resolve(null), 2500);
+            promise.then(resolve, () => resolve(null)).finally(() => clearTimeout(timer));
+          });
+        } catch { return null; }
+      });
+      const paths = new Map();
+      const skipped = [];
+      const isDir = (node) => node?.kind === "directory" || node?.isDirectory;
+
+      async function visit(node, parent) {
+        const path = parent + node.name;
+        try {
+          if (node.kind === "file" || node.isFile) {
+            if (!imageFile(node)) return;
+            const file = node.kind === "file" ? await node.getFile()
+              : await new Promise((resolve, reject) => node.file(resolve, reject));
+            paths.set(file, path);
+          } else if (node.kind === "directory") {
+            for await (const child of node.values()) await visit(child, path + "/");
+          } else {
+            const reader = node.createReader();
+            for (;;) {
+              const page = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));
+              if (!page.length) break;
+              for (const child of page) await visit(child, path + "/");
+            }
+          }
+        } catch (error) {
+          const reason = { EncodingError: "浏览器限制", NotAllowedError: "无读取权限", NotFoundError: "文件已移走" };
+          skipped.push(node.name + " · " + (reason[error.name] || error.name));
+        }
+      }
+
+      state.loading = true;
+      renderControls();
+      setStatus("file-notice", "正在读取文件夹…");
+      try {
+        const modern = await Promise.all(handles);
+        const nodes = roots.map(({entry}, i) => modern[i] || entry);
+        const multiple = nodes.filter(isDir).length > 1;
+        for (const [i, node] of nodes.entries()) {
+          if (!node) {
+            if (files[i] && imageFile(files[i])) paths.set(files[i],files[i].name);
+            else skipped.push(files[i]?.name || "未知目录");
+            continue;
+          }
+          const parent = multiple && isDir(node) ? "root/" : "";
+          const before = paths.size, errors = skipped.length;
+          await visit(node, parent);
+          if (modern[i] && roots[i].entry && paths.size === before && skipped.length > errors) {
+            skipped.length = errors;
+            await visit(roots[i].entry, parent);
+          }
+        }
+      } finally {
+        state.loading = false;
+        renderControls();
+      }
+      if (paths.size) await addImages([...paths.keys()], paths, skipped);
+      else if (skipped.length) setStatus("file-notice", "未能读取 " + skipped.slice(0, 3).join("、") +
+        "。可一次拖入一个文件夹，或直接拖入包含各颜色的总目录。", true);
+      else setStatus("file-notice", "文件夹中没有支持的图片。", true);
+    }
+
+    function wireFileInputs() {
+      $("import-folder").addEventListener("click", () => $("folder-input").click());
+      $("folder-input").addEventListener("change", (event) => readFolderInput(event.target));
+      $("folder-drop").addEventListener("change", (event) => readFolderInput(event.target));
+      $("folder-drop").addEventListener("cancel", () => setStatus("file-notice", "该文件夹为空或无法读取。", true));
+      listenToButtons("naming-mode", "naming", (mode) => {
+        state.naming = mode;
+        setStatus("file-notice", "");
+        setStatus("export-status", "");
+        renderControls();
+        refreshFileList();
+      });
+      const updateSuffix = (value) => {
+        $("batch-suffix").value = value;
+        setStatus("export-status", "");
+        renderControls();
+      };
+      $("batch-suffix").oninput = (event) => updateSuffix(event.target.value);
+      $("use-root").onclick = () => updateSuffix(singleRoot());
+      $("reset-suffix").onclick = () => updateSuffix("");
+      $("pick-ungrouped").onclick = () => selectMatching((item) => !item.group);
+      $("group-name").addEventListener("input", () => showNameExample());
+      listenToButtons("group-tools", "pickRole", (role) => selectMatching((item) => sourceRole(item) === role));
+      $("check-all").onchange = () => {
+        state.checked = new Set($("check-all").checked ? state.files.map((item) => item.id) : []);
+        state.anchor = null;
+        syncChecks();
+      };
+      $("invert").onclick = () => {
+        state.checked = new Set(state.files.filter((item) => !state.checked.has(item.id)).map((item) => item.id));
+        state.anchor = null;
+        syncChecks();
+      };
+      $("assign").onclick = () => {
+        const name = $("group-name").value.trim();
+        if (name) changeGroups(name);
+        else $("group-name").focus();
+      };
+      $("group-name").onkeydown = (event) => {
+        if (event.key === "Enter" && !event.isComposing) $("assign").click();
+      };
+      $("ungroup").onclick = () => changeGroups("");
+      $("undo-group").onclick = () => {
+        for (const item of state.files) if (state.undoGroups.has(item.id)) item.group = state.undoGroups.get(item.id);
+        state.undoGroups = null;
+        setStatus("file-notice", "已撤销上次分组。");
+        setStatus("export-status", "");
+        render();
+      };
+      $("export-checked").onclick = () => exportImages(state.files.filter((item) => state.checked.has(item.id)));
+      for (const id of ["append-group","separator","tag-position","group-folders","create-folders","filename-language"]) {
+        $(id).onchange = () => { setStatus("export-status", ""); renderControls(); };
+      }
+      $("choose-files").addEventListener("click", () => $("file-input").click());
+      $("file-input").addEventListener("change", (event) => {
+        const files = Array.from(event.target.files);
+        event.target.value = "";
+        addImages(files);
+      });
+      $("clear-files").addEventListener("click", clearFiles);
+      const drop = $("drop-zone");
+      const nativeFolder = $("folder-drop");
+      const canDropFolder = "webkitdirectory" in nativeFolder;
+      const ready = () => !state.busy && !state.loading && !state.choosingFolder;
+      let enters = 0;
+      drop.addEventListener("dragenter", (event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        enters++;
+        if (ready()) drop.classList.add("is-over");
+      });
+      drop.addEventListener("dragleave", () => {
+        enters = Math.max(0, enters - 1);
+        if (enters === 0) drop.classList.remove("is-over");
+      });
+      document.addEventListener("dragover", (event) => {
+        if (!event.dataTransfer.types.includes("Files")) return;
+        const allowed = drop.contains(event.target) && ready();
+        if (allowed) drop.classList.add("is-over");
+        if (!allowed || !canDropFolder || event.target !== nativeFolder) event.preventDefault();
+        event.dataTransfer.dropEffect = allowed ? "copy" : "none";
+      });
+      document.addEventListener("drop", (event) => {
+        const transfer = event.dataTransfer;
+        if (!transfer.types.includes("Files") && !transfer.files.length) return;
+        enters = 0;
+        drop.classList.remove("is-over");
+        const allowed = drop.contains(event.target) && ready();
+        const roots = allowed ? dropItems(transfer) : [];
+        // Let the browser enumerate one real folder, including all subfolders.
+        // A directory input only accepts the first root, so handle mixed drops ourselves.
+        if (canDropFolder && event.target === nativeFolder && roots.length === 1 && roots[0].entry?.isDirectory) {
+          setStatus("file-notice", "正在读取文件夹…");
+          return;
+        }
+        event.preventDefault();
+        if (allowed) importDrop(transfer, roots);
+      });
+      document.addEventListener("paste", (event) => {
+        const files = Array.from(event.clipboardData.files).filter((file) => file.type.startsWith("image/"));
+        if (!files.length) return;
+        event.preventDefault();
+        addImages(files);
+      });
+    }
+
+    populatePresets();
+    wireControls();
+    wireFileInputs();
+    wireComposition();
+    render();
+    let lastPreviewWidth = 0;
+    new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      if (width === lastPreviewWidth) return;
+      lastPreviewWidth = width;
+      const context = currentPreview();
+      if (context && (state.view === "layout" || (state.view === "original" && !preview.inspect))) {
+        drawPreview(context, state.view === "original");
+      }
+    }).observe($("stage"));
+  </script>
+</body>
+</html>
